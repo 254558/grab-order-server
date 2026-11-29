@@ -720,8 +720,8 @@ $('#btnRace').addEventListener('click', async () => {
   setBusy(true);
   toolbarLoader.setState('accelerating'); // 竞速抢单 → 环绕火花
   try {
-    const j = await post('/api/race', { n: 3 });
-    toast(`[race] ${j.code} ×${j.n} 人同时抢 → 抢到 ${j.summary.ok} · 失败 ${j.summary.fail}`, 'purple');
+    const j = await post('/api/race', {});
+    toast(`[race] ${j.n} 人抢 ${j.orders.length} 单 → 抢到 ${j.summary.ok} · 失败 ${j.summary.fail}`, 'purple');
     await poll();
   } catch (e) {
     toast(`✗ ${e.message}`, 'red');
@@ -741,7 +741,7 @@ $('#btnReset').addEventListener('click', async () => {
     cdLoaders.forEach((l) => l.stop());
     cdLoaders.clear();
     resetTerminal();
-    toast('✦ 数据已重置：3 骑手 / 1 订单', 'green');
+    toast('✦ 数据已重置：6 骑手 / 3 订单', 'green');
     await poll();
   } catch (e) {
     toast(`✗ ${e.message}`, 'red');
