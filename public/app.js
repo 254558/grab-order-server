@@ -366,17 +366,17 @@ function buildRow(o) {
     <span class="meta dim"></span>
     <span class="cd"></span>
     <span class="actions"></span>`;
-  // 「占用中」光束：SVG 描边走马灯（stroke-dasharray + dashoffset），
-  // 文本单独放在 .pill-txt 里 —— 乱码动画只改文本，不会冲掉 SVG
+  // 「占用中」流光：遮罩挖出边框环 + 环内一块 300% 斜向渐变做位移（纯 CSS 动效）
+  // 文本单独放在 .pill-txt 里 —— 乱码动画只改文本，不会冲掉环
   {
     const pill = $('.pill', row);
     const txt = document.createElement('span');
     txt.className = 'pill-txt';
-    const beam = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    beam.setAttribute('class', 'pill-beam');
-    beam.setAttribute('aria-hidden', 'true');
-    beam.innerHTML = '<rect></rect>';
-    pill.append(txt, beam);
+    const ring = document.createElement('span');
+    ring.className = 'pill-ring';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.appendChild(document.createElement('i'));
+    pill.append(txt, ring);
   }
   row.$refs = {
     code: $('.code', row),
@@ -423,9 +423,6 @@ function updateRow(row, o) {
   r.amt.textContent = fmtYuan(o.amount_cents);
   scrambleTo(r.pillTxt, STATUS_TEXT[o.status], 'cascade');
   r.pill.dataset.status = o.status;
-  // 占用中：把标签实际尺寸换算成 offset-path 像素路径
-  // （offset-path 里的百分比相对元素自身盒子，直接写 100% 会跑偏）
-  if (o.status === 'taken') syncBeamPath(r.pill);
 
   let meta = '';
   if (o.status === 'taken') meta = `骑手 ${o.rider_name ?? '?'}`;
@@ -576,33 +573,6 @@ function renderEvents(events) {
     typingNow = false;
     pumpType();
   }
-}
-
-/* 「占用中」流光：把标签实际尺寸写成像素路径。
-   offset-path 里的百分比是相对元素自身盒子（不是父级），所以 Magic UI 那种
-   rect(0 100% 100% 0) 的写法在这里会跑到标题左上角；这里按实测宽高生成。 */
-function syncBeamPath(pill) {
-  const w = pill.offsetWidth;
-  const h = pill.offsetHeight;
-  const svg = pill.querySelector('.pill-beam');
-  if (!w || !h || !svg) return;
-  const rect = svg.querySelector('rect');
-  svg.setAttribute('width', w);
-  svg.setAttribute('height', h);
-  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  rect.setAttribute('x', '0.75');
-  rect.setAttribute('y', '0.75');
-  rect.setAttribute('width', Math.max(1, w - 1.5));
-  rect.setAttribute('height', Math.max(1, h - 1.5));
-  rect.setAttribute('rx', '2');
-  rect.setAttribute('ry', '2');
-  let len = 0;
-  try { len = rect.getTotalLength(); } catch { len = 0; }
-  if (!len) return;
-  const dash = Math.min(14, len * 0.25);
-  // 周期必须正好是 len：dash + gap = len，dashoffset 从 0 走到 -len 才是无缝循环
-  rect.setAttribute('stroke-dasharray', `${dash} ${Math.max(0.1, len - dash)}`);
-  rect.style.setProperty('--beam-len', `${len}px`);
 }
 
 /* 状态行右侧的「在线」指示：5×5 点阵呼吸（复用 createDotMatrixLoader 工厂） */
