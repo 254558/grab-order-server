@@ -165,12 +165,13 @@ function logEvent(orderId, riderId, result, detail, at = nowIso()) {
 }
 
 /* --------------------------- 种子数据 ---------------------------
-   演示：6 个骑手、3 张待抢单、0 条历史流水。
-   点一次「模拟 6 人同时抢」，6 个人同时扑向这 3 单（每单 2 个人抢），
-   终端里出现 3 条 grabbed + 3 条 race_fail —— 每单恰好一个主人。 */
+   演示：3 个骑手、2 张待抢单、0 条历史流水。
+   点一次「模拟 3 人同时抢」，3 个人同时扑向这 2 单：
+   一张单 2 个人抢（1 赢 1 输），另一张 1 个人抢（直接赢），
+   终端里出现 2 条 grabbed + 1 条 race_fail。 */
 
 function seedData() {
-  const riderNames = ['老周', '阿蓝', '小郭', '大山', 'Kiki', '阿杰'];
+  const riderNames = ['老周', '阿蓝', '小郭'];
   const insRider = db.prepare('INSERT INTO riders (name) VALUES (?)');
   for (const name of riderNames) insRider.run(name);
 
@@ -180,7 +181,6 @@ function seedData() {
   const orders = [
     ['一杯冰美式 · 三里屯 → 幸福村', 650],
     ['医院取报告 · 协和 → 望京西园', 1200],
-    ['文件急送 · 国贸 → 上地', 1800],
   ];
   for (const [title, cents] of orders) {
     const id = Number(insOrder.run(title, cents, nowIso()).lastInsertRowid);

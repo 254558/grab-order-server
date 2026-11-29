@@ -16,9 +16,10 @@ node server.js        # 或 npm start
 ```
 
 打开 <http://127.0.0.1:8791/> 就是调度台演示页。首次启动自动建库，种子数据故意做到最小：
-**6 个骑手、3 张待抢单、0 条历史流水** —— 点一次「模拟 6 人同时抢」，
-6 个人同时扑向这 3 张单（每单 2 个人抢）。终端里恰好出现 3 条 `grabbed` + 3 条 `race_fail`：
-**每张单都只有一个主人**，不会有两个人抢到同一单。点「重置」可以反复看。
+**3 个骑手、2 张待抢单、0 条历史流水** —— 点一次「模拟 3 人同时抢」，
+3 个人同时扑向这 2 张单：DD-1001 被 2 个人抢（1 赢 1 输），DD-1002 只有 1 个人抢（直接赢）。
+终端里出现 2 条 `grabbed` + 1 条 `race_fail`：**每张单都只有一个主人**，不会有两个人抢到同一单。
+点「重置」可以反复看。
 
 本地默认用 SQLite（零依赖）；设置 `DATABASE_URL` 则自动切到 Postgres（见下节「部署到 Vercel」）。
 
@@ -110,13 +111,13 @@ release → `pending` + `timeout_count=1`；cancel → `cancelled`；无人抢 �
 | POST | `/api/race` | 并发演示 `{n=8, orderId?}`：对同一单**真实同时**发 n 个 HTTP 抢单 |
 | POST | `/api/reset` | 清空三张表、重新写入种子数据 |
 
-curl 试一遍（6 个骑手抢 3 张种子单）：
+curl 试一遍（3 个骑手抢 2 张种子单）：
 
 ```bash
-# 6 人同时抢 3 单（每单 2 人），结果必然 3 成功 / 3 失败，每单各 1 个赢家
+# 3 人同时抢 2 单，结果必然 2 成功 / 1 失败，每单各 1 个赢家
 curl -sX POST localhost:8791/api/race -H 'content-type: application/json' -d '{}'
 
-# 只让所有人抢其中一张单：结果必然 1 成功 / 5 失败
+# 只让 3 个人抢其中一张单：结果必然 1 成功 / 2 失败
 curl -sX POST localhost:8791/api/race -H 'content-type: application/json' -d '{"orderId":1}'
 
 # 或者用命令行真并发（-P3 = 3 个进程同时发；先重置再跑）

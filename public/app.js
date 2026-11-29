@@ -740,7 +740,7 @@ $('#btnReset').addEventListener('click', async () => {
     cdLoaders.forEach((l) => l.stop());
     cdLoaders.clear();
     resetTerminal();
-    toast('✦ 数据已重置：6 骑手 / 3 订单', 'green');
+    toast('✦ 数据已重置：3 骑手 / 2 订单', 'green');
     await poll();
   } catch (e) {
     toast(`✗ ${e.message}`, 'red');
