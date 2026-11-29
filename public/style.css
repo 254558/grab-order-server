@@ -157,26 +157,22 @@ body.busy #load { display: inline-block; }
 .pill {
   justify-self: start;
   border: 1px solid currentColor; padding: 0 8px; font-size: 12px; line-height: 20px;
-  border-radius: 2px;   /* 和流光环的 rx 对齐：环 rx = 2 + ring-w/2 = 2.75 */
+  border-radius: 2px;   /* 原版 --r，环外缘 = 2 + 1 */
 }
 .pill[data-status='pending'] { color: var(--green); }
 .pill[data-status='taken'] {
-  color: var(--purple);
-  border-color: transparent;   /* 原版行自身没有 border，轮廓全由流光环画出来；
-                                  常亮边框会和流动光叠加，把对比度压平 */
-}
-.pill[data-status='delivered'] { color: var(--sky); }
-.pill[data-status='cancelled'] { color: var(--dim); }
+  /* ——— 与原版 .row.is-active .row-inner 完全一致的环境 ——— */
+  color: #e9e9ee;                 /* --text */
+  background: #1f1f27;            /* --row-active 实底色：光走的是背景，不穿文字 */
+  border-color: transparent;      /* 原版行没有 border，轮廓交给流光环 */
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  padding: 10px 12px;             /* 原版行内边距 */
+  letter-spacing: normal;
 
-/* ---------- 「占用中」流光：原版逐字照抄（ClutterCut .ds-arc / .ds-convo .ds-arc） ----------
-   不改任何数值：1.5px 环宽、2.23s 环流、300% 斜向渐变 + translate(-10%,-10% → -50%,-50%)、
-   扫光 260% / 2.6s、白色光。容器圆角 2px，环 inset -1px、border-radius = 2 + 1。 */
-.pill { position: relative; }
-.pill-txt { position: relative; z-index: 1; }
-
-/* ① 扫光带：与原版 .thinking .row.is-active .row-inner 一致 */
-.pill[data-status='taken'] {
-  border-color: transparent;
+  /* 扫光带（原版数值：260% / 120% → -120% / 2.6s） */
   background-image: linear-gradient(
     100deg,
     transparent 42%,
@@ -189,10 +185,23 @@ body.busy #load { display: inline-block; }
   background-position: 120% 0;
   animation: pill-sweep 2.6s linear infinite;
 }
+
 @keyframes pill-sweep {
   0%   { background-position: 120% 0; }
   100% { background-position: -120% 0; }
 }
+.pill[data-status='delivered'] { color: var(--sky); }
+.pill[data-status='cancelled'] { color: var(--dim); }
+
+/* ---------- 「占用中」流光：原版逐字照抄（ClutterCut .ds-arc / .ds-convo .ds-arc） ----------
+   不改任何数值：1.5px 环宽、2.23s 环流、300% 斜向渐变 + translate(-10%,-10% → -50%,-50%)、
+   扫光 260% / 2.6s、白色光。容器圆角 2px，环 inset -1px、border-radius = 2 + 1。 */
+.pill { position: relative; }
+.pill-txt { position: relative; z-index: 1; }
+
+/* ① 扫光带：与原版 .thinking .row.is-active .row-inner 同一份渐变。
+   前提是容器有实底色（上面的 #1f1f27）—— 光在背景层上走、字浮在上面，
+   这才是原版的观感；背景透明时同一层光会从字后面穿过，读起来像"扫文字"。 */
 
 /* ② 流光环：mask 挖成一圈 + 300% 斜向渐变位移（原版 slide 变体） */
 .pill-ring {
