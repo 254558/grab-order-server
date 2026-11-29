@@ -160,18 +160,36 @@ body.busy #load { display: inline-block; }
 .pill[data-status='delivered'] { color: var(--sky); }
 .pill[data-status='cancelled'] { color: var(--dim); }
 
-/* ---------- 「占用中」流光：两层（参考 DeepSeekDocChat 的 is-streaming 效果） ----------
-   1) 背景扫光：260% 宽的渐变带，background-position 从 120% 扫到 -120%（2.6s）
-   2) 边缘弧环：mask-composite 镂空出 1.5px 边框，环内用 conic-gradient 旋转（2.23s）
-   只有 taken 状态挂这两层；prefers-reduced-motion 下全部撤掉（静止的光带会留半截亮条）。 */
-.pill[data-status='taken'] {
-  position: relative;
+/* ---------- 「占用中」流光：两层，都只画在边框上（光不经过文字） ----------
+   1) 边缘扫光带：260% 宽的渐变带沿边框扫过（background-position 120% → -120%，2.6s）
+   2) 边缘旋转弧环：conic-gradient 旋转（2.23s）
+   两层共用同一套 mask-composite 镂空 —— 只露出 1.5px 的边框一圈，
+   所以光只在框上游走，字始终是干净的一层紫色。
+   只有 taken 状态挂这两层；prefers-reduced-motion 下全部撤掉。 */
+.pill[data-status='taken'] { position: relative; }
+
+.pill[data-status='taken']::before,
+.pill[data-status='taken']::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -1px;
+  border-radius: 3px;
+  padding: 1.5px;
+  overflow: hidden;
+  /* 只保留边框一圈：content-box 挖掉，两层的差集就是环 */
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.pill[data-status='taken']::before {
   background-image: linear-gradient(
     100deg,
     transparent 42%,
-    rgba(216, 180, 254, 0.10) 47%,
-    rgba(216, 180, 254, 0.55) 50%,
-    rgba(216, 180, 254, 0.10) 53%,
+    rgba(216, 180, 254, 0.15) 47%,
+    rgba(255, 255, 255, 0.85) 50%,
+    rgba(216, 180, 254, 0.15) 53%,
     transparent 58%
   );
   background-size: 260% 100%;
@@ -192,17 +210,6 @@ body.busy #load { display: inline-block; }
 }
 
 .pill[data-status='taken']::after {
-  content: '';
-  pointer-events: none;
-  position: absolute;
-  inset: -1px;
-  border-radius: 3px;
-  padding: 1.5px;
-  overflow: hidden;
-  /* 只保留边框一圈：content-box 挖掉，两层的差集就是环 */
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
   background: conic-gradient(
     from var(--pill-arc),
     transparent 0deg 30deg,
@@ -220,7 +227,7 @@ body.busy #load { display: inline-block; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pill[data-status='taken'] { animation: none; background-image: none; }
+  .pill[data-status='taken']::before,
   .pill[data-status='taken']::after { display: none; }
 }
 
