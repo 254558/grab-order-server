@@ -157,9 +157,14 @@ body.busy #load { display: inline-block; }
 .pill {
   justify-self: start;
   border: 1px solid currentColor; padding: 0 8px; font-size: 12px; line-height: 20px;
+  border-radius: 2px;   /* 和流光环的 rx 对齐：环 rx = 2 + ring-w/2 = 2.75 */
 }
 .pill[data-status='pending'] { color: var(--green); }
-.pill[data-status='taken'] { color: var(--purple); }
+.pill[data-status='taken'] {
+  color: var(--purple);
+  border-color: transparent;   /* 原版行自身没有 border，轮廓全由流光环画出来；
+                                  常亮边框会和流动光叠加，把对比度压平 */
+}
 .pill[data-status='delivered'] { color: var(--sky); }
 .pill[data-status='cancelled'] { color: var(--dim); }
 
@@ -192,8 +197,8 @@ body.busy #load { display: inline-block; }
 
 .pill-ring rect {
   fill: none;
-  rx: 2.5px;
-  ry: 2.5px;
+  rx: calc(2px + var(--ring-w) / 2);   /* 容器圆角 2px + 半个环宽，内缘正好贴合 */
+  ry: calc(2px + var(--ring-w) / 2);
   stroke: #d8b4fe;
   stroke-width: var(--ring-w);
   stroke-linecap: round;
