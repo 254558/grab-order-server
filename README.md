@@ -151,10 +151,13 @@ node scripts/race-test.mjs https://grab-order-server.vercel.app 30   # 线上 30
 SQLite 文件在 `data/grab.db`（WAL 模式），三张表：
 
 ```
-riders       骑手（种子 5 人：老周 / 阿蓝 / 小郭 / 大山 / Kiki）
+riders       骑手（种子 3 人：老周 / 阿蓝 / 小郭）
 orders       订单：status ∈ pending / taken / delivered / cancelled
              占用字段 taken_at / expires_at，超时次数 timeout_count
-grab_events  抢单流水：grabbed / race_fail / timeout / delivered / cancelled / created
+grab_events  抢单流水：grabbed / race_fail / timeout / delivered / cancelled / created / expired
+             detail 记录「跑了哪条语句 + 影响了几行」，例如：
+               老周 抢单成功 · UPDATE orders … WHERE id=DD-1001 AND status='pending' → 影响 1 行 · 占用 15 分钟
+               小郭 抢单失败 · UPDATE orders … WHERE id=DD-1001 AND status='pending' → 影响 0 行（已是 taken）· 已被别人抢走
 ```
 
 直接用 sqlite3 看：

@@ -220,7 +220,8 @@ export function grabOrder(orderId, riderId, ttlMs) {
     const now = nowIso();
     const upd = stmts.grabGuard.run(riderId, now, new Date(Date.now() + ttl).toISOString(), id);
     if (upd.changes === 1) {
-      logEvent(id, rider.id, 'grabbed', `${rider.name} 抢单成功，占用 ${ttlLabel(ttl)}`);
+      logEvent(id, rider.id, 'grabbed',
+        `${rider.name} 抢单成功 · UPDATE orders … WHERE id=${cur.code} AND status='pending' → 影响 ${upd.changes} 行 · 占用 ${ttlLabel(ttl)}`);
       return { ok: true, order: stmts.orderFull.get(id) };
     }
     // 没抢到：重读订单状态再分类（不能用抢单前的 cur，那时读到的是 pending，
@@ -231,7 +232,8 @@ export function grabOrder(orderId, riderId, ttlMs) {
       code = after.status === 'taken' ? 'ORDER_TAKEN'
         : after.status === 'pending' ? 'ORDER_STATE'
         : 'ORDER_' + after.status.toUpperCase();
-      logEvent(id, rider.id, 'race_fail', `${rider.name} 抢单失败：${FAIL_TEXT[code]}`);
+      logEvent(id, rider.id, 'race_fail',
+        `${rider.name} 抢单失败 · UPDATE orders … WHERE id=${after.code} AND status='pending' → 影响 0 行（已是 ${after.status}）· ${FAIL_TEXT[code]}`);
     }
     return { ok: false, code, order: after ?? null };
   });
@@ -251,11 +253,13 @@ export function sweepExpired() {
     const occupied = stmts.expired.all(nowIso()).map((o) => {
       if (OCCUPY_TIMEOUT_POLICY === 'cancel') {
         stmts.cancelExpired.run(o.id);
-        logEvent(o.id, o.rider_id, 'timeout', `${o.code} 占用超时未完成，订单取消`);
+        logEvent(o.id, o.rider_id, 'timeout',
+          `占用超时 · UPDATE orders … WHERE id=${o.code} AND expires_at<=now → 影响 1 行 · 订单取消`);
         return { code: o.code, kind: 'cancelled' };
       }
       stmts.release.run(o.id);
-      logEvent(o.id, o.rider_id, 'timeout', `${o.code} 占用超时未完成，释放占用、回到待抢池`);
+      logEvent(o.id, o.rider_id, 'timeout',
+          `占用超时 · UPDATE orders … WHERE id=${o.code} AND expires_at<=now → 影响 1 行 · 释放占用、回到待抢池`);
       return { code: o.code, kind: 'released' };
     });
 
@@ -264,7 +268,8 @@ export function sweepExpired() {
       const cutoff = new Date(Date.now() - UNCLAIMED_TTL_MS).toISOString();
       for (const o of stmts.unclaimed.all(cutoff)) {
         stmts.expireUnclaimed.run(o.id);
-        logEvent(o.id, null, 'expired', `${o.code} 超时无人抢单，订单自动取消`);
+        logEvent(o.id, null, 'expired',
+          `无人抢超时 · UPDATE orders … WHERE id=${o.code} AND created_at<=cutoff → 影响 1 行 · 订单取消`);
         unclaimed.push({ code: o.code });
       }
     }
@@ -284,7 +289,8 @@ export function deliverOrder(orderId, riderId) {
     if (cur.status !== 'taken') throw httpError(409, `当前状态 ${cur.status}，不能完成配送`);
     if (cur.rider_id !== rider.id) throw httpError(403, '只有占用该单的骑手能完成配送');
     stmts.deliver.run(id);
-    logEvent(id, rider.id, 'delivered', '配送完成');
+    logEvent(id, rider.id, 'delivered',
+      `${rider.name} 配送完成 · UPDATE orders … WHERE id=${cur.code} AND status='taken' AND rider_id=${rider.id} → 影响 1 行`);
     return { ok: true, order: stmts.orderFull.get(id) };
   });
 }
@@ -293,9 +299,11 @@ export function deliverOrder(orderId, riderId) {
 export function cancelOrder(orderId) {
   const id = Number(orderId);
   return withTxn(() => {
+    const code = stmts.orderById.get(id)?.code ?? `#${id}`;
     const upd = stmts.cancel.run(id);
     if (upd.changes !== 1) throw httpError(409, '订单不存在或已是终态');
-    logEvent(id, null, 'cancelled', '订单取消，骑手释放');
+    logEvent(id, null, 'cancelled',
+      `订单取消 · UPDATE orders … WHERE id=${code} AND status IN ('pending','taken') → 影响 1 行 · 骑手释放`);
     return { ok: true, order: stmts.orderFull.get(id) };
   });
 }
@@ -315,7 +323,8 @@ export function createOrder({ title, amountYuan, ttlMs }) {
     const id = Number(ins.lastInsertRowid);
     const code = `DD-${1000 + id}`;
     stmts.codeSet.run(code, id);
-    logEvent(id, null, 'created', `${code} 进入待抢池（占用时长 ${Math.round(ttl / 1000)}s）`);
+    logEvent(id, null, 'created',
+      `INSERT INTO orders → ${code} · 进入待抢池（占用 ${Math.round(ttl / 1000)} 秒）`);
     return stmts.orderFull.get(id);
   });
 }
