@@ -155,9 +155,10 @@ riders       骑手（种子 3 人：老周 / 阿蓝 / 小郭）
 orders       订单：status ∈ pending / taken / delivered / cancelled
              占用字段 taken_at / expires_at，超时次数 timeout_count
 grab_events  抢单流水：grabbed / race_fail / timeout / delivered / cancelled / created / expired
-             detail 记录「跑了哪条语句 + 影响了几行」，例如：
-               老周 抢单成功 · UPDATE orders … WHERE id=DD-1001 AND status='pending' → 影响 1 行 · 占用 15 分钟
-               小郭 抢单失败 · UPDATE orders … WHERE id=DD-1001 AND status='pending' → 影响 0 行（已是 taken）· 已被别人抢走
+             detail 是排障用的结构化日志（请求 id / 状态码 / 影响行数 / DB 耗时 / 总耗时）：
+               req=3fd61408 rider=2/阿蓝 order=DD-1002 op=grab status=200 rows=1 ttl=900s db=5.5ms total=10.0ms
+               req=f2c463e7 rider=3/小郭 order=DD-1001 op=grab status=409 code=ORDER_TAKEN rows=0 state=taken db=3.8ms total=11.7ms
+               job=sweep order=DD-1003 op=release rows=1 expired_ago=927ms
 ```
 
 直接用 sqlite3 看：
