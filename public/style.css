@@ -161,18 +161,10 @@ body.busy #load { display: inline-block; }
 }
 .pill[data-status='pending'] { color: var(--green); }
 .pill[data-status='taken'] {
-  /* ——— 与原版 .row.is-active .row-inner 完全一致的环境 ——— */
-  color: #e9e9ee;                 /* --text */
-  background-color: #1f1f27;      /* --row-active 实底色（原版环境），光只走边框 */
-  border-color: transparent;      /* 原版行没有 border，轮廓交给流光环 */
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.5;
-  padding: 10px 12px;             /* 原版行内边距 */
-  letter-spacing: normal;
-
+  /* 最初的样式：紫字 + 1px 紫边 + 透明底（像素字体） */
+  color: var(--purple);
 }
+
 .pill[data-status='delivered'] { color: var(--sky); }
 .pill[data-status='cancelled'] { color: var(--dim); }
 
@@ -191,9 +183,9 @@ body.busy #load { display: inline-block; }
   pointer-events: none;
   position: absolute;
   overflow: hidden;
-  inset: -1px;
-  border-radius: 3px;        /* 容器 2px + 1px */
-  padding: 1.5px;
+  inset: 0;                  /* 压在 1px 边框上，不再是外圈光环 */
+  border-radius: 2px;        /* 与标签圆角一致 */
+  padding: 1px;              /* 环宽 = 边框宽 */
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -212,17 +204,17 @@ body.busy #load { display: inline-block; }
     160deg,
     transparent 0%,
     transparent 15%,
-    #fff 20%,
-    rgba(255, 255, 255, 0.45) 25%,
+    #ffffff 20%,
+    rgba(216, 180, 254, 0.75) 25%,
     transparent 35%,
     transparent 40%,
     transparent 55%,
-    #fff 60%,
-    rgba(255, 255, 255, 0.45) 65%,
+    #ffffff 60%,
+    rgba(216, 180, 254, 0.75) 65%,
     transparent 75%,
     transparent 80%,
     transparent 95%,
-    #fff 100%
+    #ffffff 100%
   );
   will-change: transform;
   animation: pill-arc-spin 2.23s linear infinite;
