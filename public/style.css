@@ -157,7 +157,7 @@ body.busy #load { display: inline-block; }
 .pill {
   justify-self: start;
   border: 1px solid currentColor; padding: 0 8px; font-size: 12px; line-height: 20px;
-  border-radius: 2px;   /* 原版 --r，环外缘 = 2 + 1 */
+  border-radius: 0;     /* 直角：不用圆角 */
 }
 .pill[data-status='pending'] { color: var(--green); }
 .pill[data-status='taken'] {
@@ -184,7 +184,7 @@ body.busy #load { display: inline-block; }
   position: absolute;
   overflow: hidden;
   inset: 0;                  /* 压在 1px 边框上，不再是外圈光环 */
-  border-radius: 2px;        /* 与标签圆角一致 */
+  border-radius: 0;          /* 与标签一致：直角 */
   padding: 1px;              /* 环宽 = 边框宽 */
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
