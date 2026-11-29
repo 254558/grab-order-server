@@ -245,15 +245,17 @@ export function grabOrder(orderId, riderId, ttlMs) {
       logEvent(id, rider.id, 'grabbed', `${rider.name} 抢单成功，占用 ${ttlLabel(ttl)}`);
       return { ok: true, order: stmts.orderFull.get(id) };
     }
-    // 没抢到：给出明确原因（多人并发时必然只有一个人 changes=1）
+    // 没抢到：重读订单状态再分类（不能用抢单前的 cur，那时读到的是 pending，
+    // 会被误判成 ORDER_STATE；并发真相是「被别人抢先改成了 taken」）
+    const after = stmts.orderById.get(id);
     let code = 'ORDER_NOT_FOUND';
-    if (cur) {
-      code = cur.status === 'taken' ? 'ORDER_TAKEN'
-        : cur.status === 'pending' ? 'ORDER_STATE'
-        : 'ORDER_' + cur.status.toUpperCase();
+    if (after) {
+      code = after.status === 'taken' ? 'ORDER_TAKEN'
+        : after.status === 'pending' ? 'ORDER_STATE'
+        : 'ORDER_' + after.status.toUpperCase();
       logEvent(id, rider.id, 'race_fail', `${rider.name} 抢单失败：${FAIL_TEXT[code]}`);
     }
-    return { ok: false, code, order: cur ?? null };
+    return { ok: false, code, order: after ?? null };
   });
 }
 

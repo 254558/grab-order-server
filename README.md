@@ -53,6 +53,11 @@ npx vercel@latest --prod                                        # 部署
 
 数据层切换在 `lib/store.js`：两边都是**动态 import**，因为 `db.js` 模块顶层会 `mkdirSync('./data')`，Vercel 只读文件系统下静态 import 会让冷启动直接崩。
 
+**连接健壮性**：Vercel 函数到 Neon 的 HTTPS 偶发在 TLS 握手阶段被重置（`ECONNRESET` / `TypeError: fetch failed`），
+Neon 侧状态页无故障时也会出现，属边缘网络抖动。`lib/db-pg.js` 的 `runQuery()` 因此做了两级兜底：
+同一端点重试一次 → 换非池化端点（`DATABASE_URL_UNPOOLED`，直连计算节点而非池化代理）再重试。
+只对「连不上」类错误重试，SQL 逻辑错误立即抛出；池化与非池化同时不可用才会真的失败。
+
 Postgres 版与 SQLite 版保持同样的原子语义：抢单是 `UPDATE … WHERE id=$1 AND status='pending' RETURNING id`，谁 RETURNING 到行谁抢到（Postgres 行锁串行化并发），其余 0 行 → `ORDER_TAKEN`。种子数据在每个冷启动跑一次 `ready()`，用显式 id + `ON CONFLICT DO NOTHING` + `setval` 校准序列，并发冷启动也不会写重。
 
 
