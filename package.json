@@ -1,0 +1,18 @@
+{
+  "name": "grab-order-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "抢单 + 15 分钟超时取消 demo 后端（node:http + node:sqlite，零 npm 依赖）",
+  "scripts": {
+    "start": "node server.js",
+    "reset": "node -e \"import('./db.js').then(m => { m.resetDemo(); m.close(); console.log('已重置种子数据'); })\"",
+    "test": "node scripts/race-test.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

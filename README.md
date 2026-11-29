@@ -1,0 +1,171 @@
+# 抢单调度台（grab-order-server）
+
+「抢单 + 15 分钟超时取消」的演示后端：**多人同时抢同一单，只有一个人能成功**；
+抢到后 15 分钟内没完成配送，占用自动取消、订单回到待抢池。
+
+纯 Node.js 实现，**零 npm 依赖**（`node:http` + Node 22.5+ 内置的 `node:sqlite`），
+克隆即跑，不需要 `npm install`。
+
+页面特效复刻自 [TransMobile（随译）](../../1f8c448e-b9a2-4c8a-bea1-9bdae894a87b/TransMobile)：
+黑底 + 点阵字体 + CRT 老电视质感（扫描线 / 暗角 / 辉光 / 乱码解码 / 字符波纹 / 像素星屑）。
+
+## 快速开始
+
+```bash
+node server.js        # 或 npm start
+```
+
+打开 <http://127.0.0.1:8791/> 就是调度台演示页。首次启动自动建库并写入种子数据：
+**5 个骑手、8 张订单**（其中一张 3 秒后就超时释放，启动完盯一眼流水就能看到超时机制在工作）。
+
+本地默认用 SQLite（零依赖）；设置 `DATABASE_URL` 则自动切到 Postgres（见下节「部署到 Vercel」）。
+
+可用环境变量：
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `PORT` | `8791` | 监听端口（127.0.0.1） |
+| `GRAB_TTL_MS` | `900000`（15 分钟） | 抢单占用时长 |
+| `SWEEP_MS` | `1000` | 本地超时扫描间隔 |
+| `DATA_DIR` | `./data` | SQLite 存放目录 |
+| `DATABASE_URL` | 空 | 设置后走 Postgres，忽略 `DATA_DIR` |
+
+## 部署到 Vercel
+
+线上地址：<https://grab-order-server.vercel.app>
+
+```bash
+npx vercel@latest integration add neon --name grab-dispatch-db   # 建 Neon Postgres 并自动注入环境变量
+npx vercel@latest --prod                                        # 部署
+```
+
+架构与本地一致，只有三处 serverless 适配：
+
+| 本地 | Vercel | 原因 |
+| --- | --- | --- |
+| `node:sqlite` 文件库 | Neon Postgres（`@neondatabase/serverless` HTTP 驱动） | 函数文件系统只读且不持久 |
+| `server.js` 的 1s `setInterval` 扫描 | 每个 API 请求先跑一次 `sweepExpired()`（`lib/routes.js` `handleApi` 入口） | 无常驻进程；页面 1 秒轮询 `/api/state`，等效每秒扫一轮 |
+| 静态文件由 `server.js` 读盘 + 缓存 | `public/` 交给 Vercel CDN | 省一次函数调用，字体走 CDN |
+
+入口是 `api/[...path].js`（catch-all）。**不要**用 `vercel.json` 的 `rewrites` 把 `/api/(.*)` 指到 `/api/index`：rewrite 会把 `req.url` 改成 `/api/index`，`/api/orders/:id/grab` 这类路由会全部失效。
+
+数据层切换在 `lib/store.js`：两边都是**动态 import**，因为 `db.js` 模块顶层会 `mkdirSync('./data')`，Vercel 只读文件系统下静态 import 会让冷启动直接崩。
+
+Postgres 版与 SQLite 版保持同样的原子语义：抢单是 `UPDATE … WHERE id=$1 AND status='pending' RETURNING id`，谁 RETURNING 到行谁抢到（Postgres 行锁串行化并发），其余 0 行 → `ORDER_TAKEN`。种子数据在每个冷启动跑一次 `ready()`，用显式 id + `ON CONFLICT DO NOTHING` + `setval` 校准序列，并发冷启动也不会写重。
+
+
+## 抢单怎么保证只有一人成功
+
+核心是 `db.js` 里这条**带状态守卫的原子 UPDATE**：
+
+```sql
+UPDATE orders SET status='taken', rider_id=?, taken_at=?, expires_at=?
+WHERE id=? AND status='pending'
+```
+
+- 单条 UPDATE 在 SQLite 里天然原子；外层再包 `BEGIN IMMEDIATE` 写锁。
+- 并发请求到达时，**谁先把 `pending` 改掉，谁的 `changes() == 1`**，即抢到；
+  其余请求 `changes() == 0`，返回 `{ok:false, code:'ORDER_TAKEN'}`，并写入 `grab_events` 流水。
+- 该守卫不依赖进程内锁，多个 Node 进程开同一个库文件也成立（SQLite 文件级写锁兜底）。
+
+超时取消同样是一条带守卫的 UPDATE（`status='taken' AND expires_at <= now`），
+每秒由后台扫描执行一次：释放骑手、`timeout_count+1`、订单回到 `pending` 可被再抢。
+（如果想要「超时后订单直接作废」而不是回池，把 `release` 语句改成
+`SET status='cancelled'` 一行即可。）
+
+## API
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/state` | 轮询快照：订单 + 骑手 + 最近 14 条流水 + 服务器时间 |
+| POST | `/api/orders` | 建单进池 `{title, amountYuan, ttlMs?}`；ttlMs 是**该单**的占用时长（抢下后生效，缺省用全局 15 分钟） |
+| POST | `/api/orders/:id/grab` | **抢单** `{riderId, ttlMs?}`；成功 `{ok:true, order}`，失败 `{ok:false, code:'ORDER_TAKEN'|…}`；ttlMs 可临时覆盖该单占用时长 |
+| POST | `/api/orders/:id/deliver` | 完成配送 `{riderId}`，仅占用者本人 |
+| POST | `/api/orders/:id/cancel` | 手动取消（pending / taken 均可） |
+| POST | `/api/race` | 并发演示 `{n=8, orderId?}`：对同一单**真实同时**发 n 个 HTTP 抢单 |
+| POST | `/api/reset` | 清空三张表、重新写入种子数据 |
+
+curl 试一遍（先建单，再 8 路并发抢）：
+
+```bash
+curl -sX POST localhost:8791/api/orders -H 'content-type: application/json' \
+  -d '{"title":"热咖啡·鼓楼 → 雍和园","amountYuan":7.5}'
+
+# 8 个骑手同时抢最新一单：结果必然 1 成功 / 7 失败
+curl -sX POST localhost:8791/api/race -H 'content-type: application/json' -d '{"n":8}'
+
+# 或者用命令行真并发（-P8 = 8 个进程同时发）
+ID=$(curl -s localhost:8791/api/state | jq '.orders[] | select(.status=="pending") | .id' | head -1)
+seq 5 | xargs -P5 -I{} curl -sX POST localhost:8791/api/orders/$ID/grab \
+  -H 'content-type: application/json' -d '{"riderId":{}}'
+```
+
+想看超时取消：页面「建单」按钮建的是 20 秒占用的测试单，抢掉后什么都不做，
+20 秒后它会自己回到待抢池，流水里多一条 `timeout`。
+
+## 数据库
+
+SQLite 文件在 `data/grab.db`（WAL 模式），三张表：
+
+```
+riders       骑手（种子 5 人：老周 / 阿蓝 / 小郭 / 大山 / Kiki）
+orders       订单：status ∈ pending / taken / delivered / cancelled
+             占用字段 taken_at / expires_at，超时次数 timeout_count
+grab_events  抢单流水：grabbed / race_fail / timeout / delivered / cancelled / created
+```
+
+直接用 sqlite3 看：
+
+```bash
+sqlite3 data/grab.db 'SELECT code, status, rider_id, timeout_count FROM orders;'
+sqlite3 data/grab.db 'SELECT * FROM grab_events ORDER BY id DESC LIMIT 10;'
+npm run reset   # 或页面上点「重置」，恢复种子数据
+```
+
+## 页面特效对照（来自 TransMobile）
+
+| TransMobile 特效 | 原实现 | 本项目位置 |
+| --- | --- | --- |
+| 扫描线（300 线上滚 + 明暗抖动） | `Views/Components.swift` `TVScanlines` | `style.css` `.scanlines` / `.flicker` |
+| 暗角 | `CRTVignette` | `style.css` `.vignette` |
+| 文字磷光辉光（25% 不透明模糊层） | `CRTTextEffect` | `style.css` `.glow` |
+| 乱码解码（逐字 2 帧 33ms / 洗牌 12 步 35ms） | `Views/SearchView.swift` `ScrambleText` | `app.js` `scrambleTo()` |
+| 字符波纹（380pt/s 360° 扩散） | `SearchView.swift` `useASCIIShift` 移植 | `app.js` `ripple()`（抢到时触发） |
+| 像素星屑（6 颗） | `Components.swift` `CopiedSparkles` | `app.js` `sparkles()` |
+| 星形光标 | `Views/TerminalInput.swift` | `index.html` `#star` |
+| 加载省略号 | `Components.swift` `DotMatrixLoader` | `style.css` `#load`（已升级：见下行） |
+| 弯曲点阵矩阵（5×5 曲面） | 借鉴 Curved Matrix — 5×5 Procedural AI Loaders（桶形畸变 + 超椭圆圆角瓦片 + 逐行错切，ImageData 逐帧） | 两处：工具栏 busy 加载器（26px，searching/加速环绕）；占用倒计时前的迷你矩阵（14px，**generating 全格行扫描波**，相位按单号错开） |
+| 减弱动态效果 | `reduceMotion` | `app.js` 响应 `prefers-reduced-motion` |
+
+配色取自 `Theme.swift`：黑底白字、光标绿 `#66FF88`、紫 `#D8B4FE`（占用中）、
+琥珀 `#FFC107`（倒计时/星屑）、鱿鱼红 `#FF2B2B`（失败/离线）、浅蓝 `#9CDCFE`（金额）。
+乱码字符池也照抄：ASCII 用 `A-Z`，汉字用「的一是不了在人有我这中来到上大为和个」，
+空格和标点保持原位，宽度不跳。
+
+## 字体与图标
+
+- [Fusion Pixel 12px Monospaced zh_hans](https://github.com/TakWolf/fusion-pixel-font)（OFL 许可，见上游仓库）
+- [PxPlus IBM VGA 8x16](https://int10h.org/oldschool-pc-fonts/)（作者 VileR，CC BY-SA 4.0，见 `public/fonts/LICENSE-PxPlus_IBM_VGA_8x16.txt`）
+- [Pixelarticons](https://pixelarticons.com)（MIT 许可）：建单 / 重置两个 SVG 内联进页面（`index.html` 的 `<symbol>` 精灵），`fill=currentColor` 随文字变色，`crispEdges` 保住像素棱角 —— 与随译 `PixelIcon` 组件的「最近邻放大保锐利」同一思路。竞速按钮的**烟花图标为手绘原创**（官方 fireworks 属 Pro 付费图标，不可直接使用）
+
+两份 TTF 从 TransMobile 项目复制而来；英文走 IBM VGA、中文回退 Fusion Pixel，与随译一致。
+
+## 文件结构
+
+```
+grab-order-server/
+  server.js        本地入口：HTTP 服务 + 静态资源 + 每秒超时扫描
+  api/[...path].js Vercel serverless 入口（catch-all /api/*）
+  lib/
+    routes.js      路由表 + API 分发（本地与 serverless 共用；惰性超时扫描在这里）
+    store.js       数据层切换（按 DATABASE_URL 选 Postgres / SQLite，均动态 import）
+    db-pg.js       Postgres 实现（Neon）
+  db.js            本地 SQLite 实现（node:sqlite，零依赖）
+  public/
+    index.html     调度台页面骨架 + pixelarticons 内联精灵
+    style.css      CRT 玻璃层（扫描线 / 暗角）+ 配色 + 布局
+    app.js         轮询渲染 + 乱码引擎 + 波纹 + 星屑 + 5×5 曲面矩阵
+    fonts/         两套点阵字体（含 PxPlus 许可文件）
+  data/            grab.db（本地模式首次启动生成，含种子数据，已 .vercelignore）
+  vercel.json      仅保留 schema
+```

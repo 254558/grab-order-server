@@ -1,0 +1,255 @@
+/* style.css — CRT 玻璃层 + 配色，全部对照 TransMobile 的 Theme.swift / Components.swift
+   配色：黑底白字，光标绿 #66FF88，次要灰 #808080，紫 #D8B4FE（占用/抢到），
+   琥珀 #FFC107（倒计时/星屑），鱿鱼红 #FF2B2B，浅蓝 #9CDCFE（金额） */
+
+@font-face {
+  font-family: 'PxPlus IBM VGA 8x16';
+  src: url('./fonts/PxPlus_IBM_VGA_8x16.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Fusion Pixel';
+  src: url('./fonts/fusion-pixel-12px-monospaced-zh_hans.ttf') format('truetype');
+}
+
+:root {
+  --bg: #000;
+  --text: #fff;
+  --dim: #808080;
+  --green: #66FF88;
+  --blue: #1E7FE0;
+  --sky: #9CDCFE;
+  --purple: #D8B4FE;
+  --amber: #FFC107;
+  --red: #FF2B2B;
+  --line: #1d1d1d;
+}
+
+* { box-sizing: border-box; }
+
+/* 全站不显示滚动条（页面与终端窗口仍可用滚轮/触控板滚动） */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { width: 0; height: 0; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'PxPlus IBM VGA 8x16', 'Fusion Pixel', 'Menlo', 'Courier New', monospace;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+/* ---------- CRT 玻璃层 ---------- */
+
+/* 扫描线：1px 亮线 / 3px 周期，缓慢向上滚（TransMobile：300 线、0.8/s） */
+.scanlines {
+  position: fixed; inset: 0; z-index: 50; pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.5) 0, rgba(255, 255, 255, 0.5) 1px,
+    transparent 1px, transparent 3px
+  );
+  opacity: 0.12;
+  animation: scan-roll 14s linear infinite;
+}
+@keyframes scan-roll { to { background-position: 0 -60px; } }
+
+/* 暗角：径向暗化，边缘更重（TransMobile：内圈 0.62 / 边缘 0.38） */
+.vignette {
+  position: fixed; inset: 0; z-index: 52; pointer-events: none;
+  background: radial-gradient(ellipse 130% 100% at 50% 42%,
+    transparent 52%, rgba(0, 0, 0, 0.38) 78%, rgba(0, 0, 0, 0.6) 100%);
+}
+
+/* 文字辉光（CRTTextEffect 的磷光辉光，25% 不透明那层） */
+.glow { text-shadow: 0 0 1px currentColor, 0 0 7px color-mix(in srgb, currentColor 28%, transparent); }
+
+/* ---------- 布局 ---------- */
+
+.crt {
+  position: relative; z-index: 1;
+  max-width: 1440px; margin: 0 auto; padding: 26px 36px 44px;
+}
+
+.dim { color: var(--dim); }
+
+.statusline {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin: 10px 0 18px; color: var(--green); font-size: 14px;
+}
+/* 圆点与统计文字同为绿色；最右侧服务器时间由 .dim 保持灰色 */
+.status-main { display: inline-flex; align-items: baseline; }
+.status-dot { color: var(--green); margin-right: 6px; }
+.statusline.offline .status-dot { color: var(--red); }
+
+.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* 星形光标：藏在输入框里、跟随文字末端（原生光标隐藏，✦ 就是 caret） */
+.input-wrap { position: relative; flex: 1 1 300px; min-width: 220px; }
+#star {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  color: var(--dim); font-size: 15px; pointer-events: none; z-index: 1;
+  animation: blink 1s steps(2, start) infinite;
+}
+
+input#title {
+  width: 100%;
+  background: #000; border: 1px solid #2c2c2c; color: var(--text);
+  font: inherit; padding: 6px 10px; caret-color: transparent;
+}
+input#title:focus { outline: none; border-color: var(--green); }
+input#title::placeholder { color: transparent; } /* 视觉用 .ph，原生 placeholder 只留给读屏 */
+
+/* 自定义 placeholder：排在 ✦ 之后，避免和光标重叠 */
+.ph {
+  position: absolute; left: 28px; top: 50%; transform: translateY(-50%);
+  max-width: calc(100% - 36px);
+  color: #4d4d4d; pointer-events: none;
+  white-space: nowrap; overflow: hidden;
+}
+
+button { font: inherit; background: #000; color: #cfcfcf; border: 1px solid #2c2c2c; padding: 6px 12px; cursor: pointer; }
+
+/* pixelarticons 内联图标：currentColor 随文字变色，crispEdges 锁住像素棱角 */
+.pi { fill: currentColor; shape-rendering: crispEdges; vertical-align: -2px; }
+button:hover { border-color: var(--green); color: var(--green); }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.4; cursor: wait; }
+button.danger:hover { border-color: var(--red); color: var(--red); }
+
+/* 弯曲点阵加载器（5×5 曲面矩阵，请求进行中才动；借鉴 Curved Matrix loader） */
+#load { display: none; line-height: 0; }
+body.busy #load { display: inline-block; }
+#load canvas { width: 26px; height: 26px; display: block; }
+
+.toast { min-height: 22px; margin: 4px 0 14px; font-size: 14px; color: var(--purple); }
+.toast.red { color: var(--red); }
+.toast.green { color: var(--green); }
+.toast.purple { color: var(--purple); }
+
+/* ---------- 订单列表 ---------- */
+
+.order {
+  position: relative;
+  display: grid;
+  grid-template-columns: 74px 1fr 56px 66px 128px 78px auto;
+  gap: 10px; align-items: baseline;
+  padding: 10px 6px; border-bottom: 1px solid var(--line);
+}
+.order:hover { background: #0a0a0a; }
+.order.delivered, .order.cancelled { opacity: 0.42; }
+.order.timeout-flash { animation: flash-amber 0.3s steps(2, start) 4; }
+@keyframes flash-amber { 50% { background: rgba(255, 193, 7, 0.13); } }
+
+.order .code { color: var(--dim); }
+.order .amt { color: var(--sky); text-align: right; }
+.order .meta { font-size: 12px; text-align: right; }
+.order .cd { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+.cd-dots { width: 14px; height: 14px; flex: none; }
+.order .cd.warn { color: var(--amber); }
+.order .cd.danger { color: var(--red); animation: blink 0.6s steps(2, start) infinite; }
+
+.pill {
+  justify-self: start;
+  border: 1px solid currentColor; padding: 0 6px; font-size: 12px; line-height: 20px;
+}
+.pill[data-status='pending'] { color: var(--green); }
+.pill[data-status='taken'] { color: var(--purple); }
+.pill[data-status='delivered'] { color: var(--sky); }
+.pill[data-status='cancelled'] { color: var(--dim); }
+
+.rbtn {
+  font-size: 12px; padding: 3px 8px; color: var(--dim); border-color: #262626;
+}
+.rbtn:hover { color: var(--purple); border-color: var(--purple); }
+.rbtn.owner:hover { color: var(--sky); border-color: var(--sky); }
+.actions { text-align: right; }
+.actions .rbtn { margin-left: 6px; }
+
+/* 星屑（CopiedSparkles：抢到成功撒 6 颗像素星） */
+.sparkle {
+  position: absolute; z-index: 5; pointer-events: none;
+  font-size: 10px; animation: sparkle 0.7s steps(7, end) forwards;
+}
+@keyframes sparkle {
+  from { opacity: 1; transform: translate(0, 0) scale(1); }
+  to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.6); }
+}
+
+/* ---------- 流水 ---------- */
+
+/* ---------- 抢单流水：终端窗口（terminal replay 风格） ---------- */
+
+.events { margin-top: 30px; }
+
+.term {
+  border: 1px solid #232323;
+  background: #050505;
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.9);
+}
+
+.term-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 12px;
+  border-bottom: 1px solid #1b1b1b;
+  background: #0b0b0b;
+}
+.term-dots { display: inline-flex; gap: 5px; }
+.term-dots i { display: block; width: 6px; height: 6px; background: #2e2e2e; }
+.term-dots i:nth-child(1) { background: var(--green); }
+.term-dots i:nth-child(2) { background: #d4a017; }
+.term-dots i:nth-child(3) { background: #8a2b2b; }
+.term-title { font-size: 12px; color: #6f6f6f; letter-spacing: 0.06em; }
+
+.term-body {
+  height: 320px;
+  overflow-y: auto;
+  padding: 10px 12px 14px;
+  font-size: 13px;
+  line-height: 1.65;
+  scroll-behavior: smooth;
+}
+
+.tline {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.tprompt { flex: none; color: var(--green); opacity: 0.7; }
+.ttime { flex: none; color: #3f3f3f; font-variant-numeric: tabular-nums; }
+.ttag {
+  flex: none; align-self: center;
+  font-size: 10px; line-height: 14px; padding: 0 4px;
+  border: 1px solid currentColor; color: #555;
+}
+.ttext { color: #cfcfcf; }
+
+.tline.r-grabbed .ttag { color: var(--purple); }
+.tline.r-grabbed .ttext { color: var(--purple); }
+.tline.r-race_fail .ttag { color: #7a3a3a; }
+.tline.r-race_fail .ttext { color: #b06060; }
+.tline.r-timeout .ttag { color: var(--amber); }
+.tline.r-timeout .ttext { color: var(--amber); }
+.tline.r-delivered .ttag { color: var(--sky); }
+.tline.r-delivered .ttext { color: var(--sky); }
+.tline.r-cancelled .ttag, .tline.r-created .ttag { color: #4a4a4a; }
+.tline.r-cancelled .ttext, .tline.r-created .ttext { color: var(--dim); }
+
+/* 打字光标：只有最后一行显示，块状、闪烁 */
+.tcur {
+  display: none;
+  width: 7px; height: 13px;
+  margin-left: 2px;
+  background: var(--green);
+  vertical-align: -2px;
+  animation: blink 0.9s steps(2, start) infinite;
+}
+.tline:last-child .tcur { display: inline-block; }
+
+@media (max-width: 720px) {
+  .order { grid-template-columns: 74px 1fr 56px; grid-template-rows: auto auto; }
+  .order .pill, .order .meta, .order .cd, .order .actions { grid-column: auto; }
+}

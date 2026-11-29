@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>抢单调度台 · GRAB DISPATCH</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>✦</text></svg>" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <!-- pixelarticons（MIT）内联精灵：fill=currentColor 随 CSS 变色，crispEdges 保像素锐利 -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M13 11h7v2h-7v7h-2v-7H4v-2h7V4h2v7Z"/></symbol>
+    <!-- 烟花：官方 fireworks 属 Pro 付费图标，这里按同风格手绘（八向爆发 + 外圈火花） -->
+    <symbol id="i-fireworks" viewBox="0 0 24 24"><path d="M11 3h2v5h-2z M11 16h2v5h-2z M11 0h2v2h-2z M11 22h2v2h-2z M3 11h5v2h-5z M16 11h5v2h-5z M0 11h2v2h-2z M22 11h2v2h-2z M5 5h2v2h-2z M7 7h2v2h-2z M2 2h2v2h-2z M17 5h2v2h-2z M15 7h2v2h-2z M20 2h2v2h-2z M5 17h2v2h-2z M7 15h2v2h-2z M2 20h2v2h-2z M17 17h2v2h-2z M15 15h2v2h-2z M20 20h2v2h-2z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M18 22H6V20H18V22ZM9 6H15V4H17V6H22V8H20V20H18V8H6V20H4V8H2V6H7V4H9V6ZM15 4H9V2H15V4Z"/></symbol>
+  </svg>
+
+  <div class="crt">
+    <div id="statusline" class="statusline glow">
+      <span class="status-main"><span id="status-dot" class="status-dot">●</span><span id="status-text">连接中…</span></span>
+      <span id="srv-time" class="dim"></span>
+    </div>
+
+    <div class="toolbar">
+      <div class="input-wrap">
+        <span id="star" class="glow">✦</span>
+        <input id="title" maxlength="60" placeholder="取货地 → 送货地，回车建一张 20 秒占用的测试单" autocomplete="off" />
+        <span id="title-ph" class="ph" aria-hidden="true">取货地 → 送货地，回车建一张 20 秒占用的测试单</span>
+      </div>
+      <button id="btnCreate"><svg class="pi" width="14" height="14"><use href="#i-plus"/></svg> 建单</button>
+      <button id="btnRace"><svg class="pi" width="14" height="14"><use href="#i-fireworks"/></svg> 模拟 8 人同时抢</button>
+      <button id="btnReset" class="danger"><svg class="pi" width="14" height="14"><use href="#i-trash"/></svg> 重置</button>
+      <span id="load" title="处理中"><canvas id="load-matrix"></canvas></span>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <main id="orders"></main>
+
+    <section class="events">
+      <div class="term">
+        <div class="term-bar">
+          <span class="term-dots"><i></i><i></i><i></i></span>
+          <span class="term-title">grab_events</span>
+        </div>
+        <div id="events" class="term-body" role="log" aria-live="polite"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- CRT 玻璃层：顺序固定 背景 → 内容 → 扫描线 → 暗角 -->
+  <div class="scanlines"></div>
+  <div class="vignette"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
