@@ -178,55 +178,48 @@ body.busy #load { display: inline-block; }
    放到 65px 的标签上，一条 ~27px 的亮带会横穿整个标签、压在字上。
    这里只保留边框上的环 —— 光永远只在框上走，不经过文字。 */
 
-/* ② 流光环：mask 挖成一圈 + 300% 斜向渐变位移（原版 slide 变体） */
+/* ② 流光环：SVG 描边 + pathLength 归一化（参考实现的「推荐」那一版）
+   为什么不用「大块渐变 + 对角位移」：位移不是波长的整数倍，平移走到尽头接不上，
+   每圈都会"跳一下"。
+   pathLength="1000" 把周长归一化后，dash + gap 恒为 1000、dashoffset 走 -1000，
+   一圈正好首尾重合 —— 无缝，且按弧长匀速（长边短边一样快）。
+   三层的「头」必须重合（dash − offset 相等 = 60），才叠成一个光头 + 渐隐尾：
+     r1: 60 − 0 = 60   r2: 110 − 50 = 60   r3: 170 − 110 = 60 */
 .pill-ring {
   pointer-events: none;
   position: absolute;
-  overflow: hidden;
-  inset: 0;                  /* 压在 1px 边框上，不再是外圈光环 */
-  border-radius: 2px;        /* 与标签圆角一致 */
-  padding: 1px;              /* 环宽 = 边框宽 */
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+  inset: 0;
   display: none;
+  overflow: visible;
 }
 .pill[data-status='taken'] .pill-ring { display: block; }
+.pill-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
-.pill-ring::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 300%;
-  height: 300%;
-  background: linear-gradient(
-    160deg,
-    transparent 0%,
-    transparent 15%,
-    #ffffff 20%,
-    rgba(216, 180, 254, 0.75) 25%,
-    transparent 35%,
-    transparent 40%,
-    transparent 55%,
-    #ffffff 60%,
-    rgba(216, 180, 254, 0.75) 65%,
-    transparent 75%,
-    transparent 80%,
-    transparent 95%,
-    #ffffff 100%
-  );
-  will-change: transform;
-  animation: pill-arc-spin 2.23s linear infinite;
+.pill-ring rect {
+  fill: none;
+  x: 0.5px;
+  y: 0.5px;
+  width: calc(100% - 1px);
+  height: calc(100% - 1px);
+  rx: 1.5px;
+  ry: 1.5px;
+  stroke: #ffffff;
+  stroke-width: 1px;
+  stroke-linecap: round;
 }
-@keyframes pill-arc-spin {
-  0%   { transform: translate(-10%, -10%); }
-  100% { transform: translate(-50%, -50%); }
-}
+
+.pill-ring .r1 { stroke-dasharray: 60 940;  animation: pill-run1 2.4s linear infinite; }
+.pill-ring .r2 { stroke-dasharray: 110 890; stroke: rgba(216, 180, 254, 0.85); animation: pill-run2 2.4s linear infinite; }
+.pill-ring .r3 { stroke-dasharray: 170 830; stroke: rgba(216, 180, 254, 0.4);  animation: pill-run3 2.4s linear infinite; }
+
+@keyframes pill-run1 { from { stroke-dashoffset: 0; }   to { stroke-dashoffset: -1000; } }
+@keyframes pill-run2 { from { stroke-dashoffset: 50; }  to { stroke-dashoffset: -950; } }
+@keyframes pill-run3 { from { stroke-dashoffset: 110; } to { stroke-dashoffset: -890; } }
 
 @media (prefers-reduced-motion: reduce) {
   .pill[data-status='taken'] .pill-ring { display: none; }
 }
+
 
 
 
