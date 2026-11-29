@@ -96,6 +96,11 @@ async function main() {
     console.log(red(`✘ ${failed} 项断言失败`));
     process.exit(1);
   }
+  // 收尾：把演示数据恢复成「1 单 3 骑手」的干净状态，避免测试单污染演示页
+  if (!process.argv.includes('--keep')) {
+    await api('/api/reset', { method: 'POST', body: '{}' });
+    console.log(dim('  已重置演示数据（加 --keep 可保留测试单）'));
+  }
   console.log(green(`✔ 全部断言通过（${order.code}）`));
 }
 

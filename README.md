@@ -15,8 +15,10 @@
 node server.js        # 或 npm start
 ```
 
-打开 <http://127.0.0.1:8791/> 就是调度台演示页。首次启动自动建库并写入种子数据：
-**5 个骑手、8 张订单**（其中一张 3 秒后就超时释放，启动完盯一眼流水就能看到超时机制在工作）。
+打开 <http://127.0.0.1:8791/> 就是调度台演示页。首次启动自动建库，种子数据故意做到最小：
+**3 个骑手、1 张待抢单、0 条历史流水** —— 点一次「模拟 3 人同时抢」，
+终端里只会出现 3 行（1 条 `grabbed` + 2 条 `race_fail`），一眼就能看清「只有一个人抢到」。
+再点一次「重置」可以反复看。
 
 本地默认用 SQLite（零依赖）；设置 `DATABASE_URL` 则自动切到 Postgres（见下节「部署到 Vercel」）。
 
@@ -108,22 +110,20 @@ release → `pending` + `timeout_count=1`；cancel → `cancelled`；无人抢 �
 | POST | `/api/race` | 并发演示 `{n=8, orderId?}`：对同一单**真实同时**发 n 个 HTTP 抢单 |
 | POST | `/api/reset` | 清空三张表、重新写入种子数据 |
 
-curl 试一遍（先建单，再 8 路并发抢）：
+curl 试一遍（3 个骑手抢同一张种子单）：
 
 ```bash
-curl -sX POST localhost:8791/api/orders -H 'content-type: application/json' \
-  -d '{"title":"热咖啡·鼓楼 → 雍和园","amountYuan":7.5}'
+# 3 人同时抢，结果必然 1 成功 / 2 失败
+curl -sX POST localhost:8791/api/race -H 'content-type: application/json' -d '{}'
 
-# 8 个骑手同时抢最新一单：结果必然 1 成功 / 7 失败
-curl -sX POST localhost:8791/api/race -H 'content-type: application/json' -d '{"n":8}'
-
-# 或者用命令行真并发（-P8 = 8 个进程同时发）
+# 或者用命令行真并发（-P3 = 3 个进程同时发；先重置再跑）
+curl -sX POST localhost:8791/api/reset -H 'content-type: application/json' -d '{}'
 ID=$(curl -s localhost:8791/api/state | jq '.orders[] | select(.status=="pending") | .id' | head -1)
-seq 5 | xargs -P5 -I{} curl -sX POST localhost:8791/api/orders/$ID/grab \
+seq 3 | xargs -P3 -I{} curl -sX POST localhost:8791/api/orders/$ID/grab \
   -H 'content-type: application/json' -d '{"riderId":{}}'
 ```
 
-想看超时取消：页面「建单」按钮建的是 20 秒占用的测试单，抢掉后什么都不做，
+想看超时取消：页面「建单」按钮建一张 20 秒占用的测试单，抢掉后什么都不做，
 20 秒后它会自己回到待抢池，流水里多一条 `timeout`。
 
 ## 验收测试

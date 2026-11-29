@@ -164,50 +164,20 @@ function logEvent(orderId, riderId, result, detail, at = nowIso()) {
   stmts.eventAdd.run(orderId, riderId ?? null, result, detail ?? null, at);
 }
 
-/* --------------------------- 种子数据 --------------------------- */
+/* --------------------------- 种子数据 ---------------------------
+   演示最小化：3 个骑手、1 张待抢单、0 条历史流水。
+   点一次「模拟 3 人同时抢」，终端里只会出现 3 行：1 条 grabbed + 2 条 race_fail。 */
 
 function seedData() {
-  const riderNames = ['老周', '阿蓝', '小郭', '大山', 'Kiki'];
-  const riderIds = {};
+  const riderNames = ['老周', '阿蓝', '小郭'];
   const insRider = db.prepare('INSERT INTO riders (name) VALUES (?)');
-  for (const name of riderNames) {
-    riderIds[name] = Number(insRider.run(name).lastInsertRowid);
-  }
+  for (const name of riderNames) insRider.run(name);
 
-  const t = (minAgo) => new Date(Date.now() - minAgo * 60000).toISOString();
   const insOrder = db.prepare(`
-    INSERT INTO orders (code, title, amount_cents, status, ttl_ms, rider_id, taken_at, expires_at, created_at)
-    VALUES ('', ?, ?, ?, ?, ?, ?, ?, ?)`);
-
-  // [title, 配送费(分), status, 占用时长ms(或 null=默认15分钟), rider, takenAt(minAgo), expiresAt(minAgo 或 null), createdAt(minAgo)]
-  const rows = [
-    ['蓝瓶咖啡·三里屯太古里 → 幸福村中路 3 号院', 650,  'delivered', null, '老周', 46, null, 50],
-    ['医院代取报告·协和 → 望京西园四区',          1200, 'cancelled', null, null,  122, null, 125],
-    ['UPS 文件急送·国贸 → 上地产业园',            1800, 'pending',   null, null,  null, null, 30],
-    ['深夜泡面补给·711 望京店 → 澳洲康都',        500,  'pending',   null, null,  null, null, 22],
-    ['生鲜急送·盒马酒仙桥 → 将台路甲 2 号',       850,  'pending',   null, null,  null, null, 15],
-    ['蛋糕定时达·朝阳大悦城 → 石佛营东里',        1000, 'pending',   null, null,  null, null, 9],
-    ['合同加急·金融街 → 中关村软件园',            2200, 'pending',   null, null,  null, null, 4],
-    ['(演示) 这单抢到后 3 秒就超时释放',           100, 'taken',     3000, '大山', 0.2, -0.05, 0.3],
-  ];
-  for (const [title, cents, status, ttl, rider, takenMin, expMin, createdMin] of rows) {
-    const ins = insOrder.run(
-      title, cents, status, ttl,
-      rider ? riderIds[rider] : null,
-      takenMin == null ? null : t(takenMin),
-      expMin == null ? null : t(expMin),
-      t(createdMin),
-    );
-    const id = Number(ins.lastInsertRowid);
-    stmts.codeSet.run(`DD-${1000 + id}`, id);
-  }
-
-  // 历史流水，让 grab_events 一打开就有数据
-  logEvent(1, riderIds['老周'], 'grabbed',  '老周 抢单成功，占用 15:00', t(46));
-  logEvent(1, riderIds['老周'], 'delivered', '配送完成', t(31));
-  logEvent(2, riderIds['阿蓝'], 'grabbed',  '阿蓝 抢单成功，占用 15:00', t(122));
-  logEvent(2, riderIds['阿蓝'], 'cancelled', '订单取消，骑手释放', t(110));
-  logEvent(3, riderIds['小郭'], 'race_fail', '小郭 抢单失败：已被别人抢走', t(28));
+    INSERT INTO orders (code, title, amount_cents, status, created_at)
+    VALUES ('', ?, ?, 'pending', ?)`);
+  const id = Number(insOrder.run('一杯冰美式 · 三里屯 → 幸福村', 650, nowIso()).lastInsertRowid);
+  stmts.codeSet.run(`DD-${1000 + id}`, id);
 }
 
 export function seedIfEmpty() {

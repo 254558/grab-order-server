@@ -71,7 +71,7 @@ server.listen(PORT, '127.0.0.1', () => {
   log('boot', `占用时长 ${mmss(store.DEFAULT_TTL_MS)}（GRAB_TTL_MS 可改）· 超时扫描每 ${SWEEP_MS}ms 一轮`, cyan);
   log('boot', process.env.DATABASE_URL
     ? `数据库 Postgres（DATABASE_URL 已设置）`
-    : '数据库 data/grab.db（WAL）· 种子：5 骑手 / 8 订单', cyan);
+    : '数据库 data/grab.db（WAL）· 种子：3 骑手 / 1 订单', cyan);
   console.log('');
 });
 
