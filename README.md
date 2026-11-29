@@ -162,7 +162,7 @@ npm run reset   # 或页面上点「重置」，恢复种子数据
 
 - [Fusion Pixel 12px Monospaced zh_hans](https://github.com/TakWolf/fusion-pixel-font)（OFL 许可，见上游仓库）
 - [PxPlus IBM VGA 8x16](https://int10h.org/oldschool-pc-fonts/)（作者 VileR，CC BY-SA 4.0，见 `public/fonts/LICENSE-PxPlus_IBM_VGA_8x16.txt`）
-- [Pixelarticons](https://pixelarticons.com)（MIT 许可）：建单 / 重置两个 SVG 内联进页面（`index.html` 的 `<symbol>` 精灵），`fill=currentColor` 随文字变色，`crispEdges` 保住像素棱角 —— 与随译 `PixelIcon` 组件的「最近邻放大保锐利」同一思路。竞速按钮的**烟花图标为手绘原创**（官方 fireworks 属 Pro 付费图标，不可直接使用）
+- [Pixelarticons](https://pixelarticons.com)（MIT 许可）：建单 / 重置两个 SVG 内联进页面（`index.html` 的 `<symbol>` 精灵），`fill=currentColor` 随文字变色，`crispEdges` 保住像素棱角 —— 与随译 `PixelIcon` 组件的「最近邻放大保锐利」同一思路。竞速按钮图标同样内联在同一精灵表里
 
 两份 TTF 从 TransMobile 项目复制而来；英文走 IBM VGA、中文回退 Fusion Pixel，与随译一致。
 
