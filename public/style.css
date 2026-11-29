@@ -77,9 +77,13 @@ html, body {
   display: flex; justify-content: space-between; align-items: baseline;
   margin: 10px 0 18px; color: var(--green); font-size: 14px;
 }
-/* 右侧：● 在线 + 服务器时间（时间用 .dim 保持灰色） */
-.status-right { display: inline-flex; align-items: baseline; gap: 6px; color: var(--green); }
+/* 右侧：点阵呼吸（在线）+ 时间/文字 */
+.status-right { display: inline-flex; align-items: center; gap: 6px; color: var(--green); }
+.status-dots { width: 12px; height: 12px; display: block; flex: none; }
 .status-dot { color: var(--green); }
+/* 在线时跑点阵、藏静态圆点；离线时反之（红点） */
+.statusline:not(.offline) .status-dot { display: none; }
+.statusline.offline .status-dots { display: none; }
 .statusline.offline .status-dot { color: var(--red); }
 .statusline.offline #status-text { color: var(--red); }
 

@@ -604,14 +604,19 @@ function syncBeamPath(pill) {
   rect.style.setProperty('--beam-len', `${len}px`);
 }
 
+/* 状态行右侧的「在线」指示：5×5 点阵呼吸（复用 createDotMatrixLoader 工厂） */
+const statusDots = createDotMatrixLoader(document.getElementById('status-dots'), { size: 12 });
+statusDots.start();
+
 function renderStatusline() {
   const c = { pending: 0, taken: 0, delivered: 0, cancelled: 0 };
   state.orders.forEach((o) => c[o.status]++);
   const line = $('#statusline');
   line.classList.remove('offline');
-  // 左边只放统计；「在线」挪到右侧时间前面
+  // 左边只放统计；右边是「点阵呼吸 + 在线」
   $('#status-text').textContent = `待抢 ${c.pending} · 占用 ${c.taken} · 已送达 ${c.delivered}`;
   $('#status-online').textContent = '在线';
+  statusDots.start(); // 恢复在线时把点阵动画跑起来（start 幂等）
 }
 
 function toast(text, color = 'purple') {
@@ -634,6 +639,7 @@ async function poll() {
     line.classList.add('offline');
     $('#status-text').textContent = '调度台没有响应，稍后自动重试';
     $('#status-online').textContent = '离线';
+    statusDots.stop(); // 离线时停掉点阵，改由红色静态圆点表示
   }
 }
 setInterval(poll, 1000);
