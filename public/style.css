@@ -168,61 +168,83 @@ body.busy #load { display: inline-block; }
 .pill[data-status='delivered'] { color: var(--sky); }
 .pill[data-status='cancelled'] { color: var(--dim); }
 
-/* ---------- 「占用中」流光：SVG 描边 · 沿弧长等速绕行 ----------
-   移植 cluttercut-glow 的推荐实现（ring-svg 那一版）：
-   1) pathLength="1000" 把任意周长归一化成 1000 单位 → dash + gap = 1000、
-      dashoffset 走 -1000，一圈必然闭环，首尾无缝（不用 getTotalLength，也不会对不齐）
-   2) 五层 rect 叠加：终点收在同一处，长度递增、透明度递减 → 一条长而软的拖尾，
-      而不是一根硬白棍
-   3) 位移按弧长推进，长边短边等速
-   光只落在边框上，文字不受影响。 */
+/* ---------- 「占用中」流光：原版逐字照抄（ClutterCut .ds-arc / .ds-convo .ds-arc） ----------
+   不改任何数值：1.5px 环宽、2.23s 环流、300% 斜向渐变 + translate(-10%,-10% → -50%,-50%)、
+   扫光 260% / 2.6s、白色光。容器圆角 2px，环 inset -1px、border-radius = 2 + 1。 */
 .pill { position: relative; }
 .pill-txt { position: relative; z-index: 1; }
 
+/* ① 扫光带：与原版 .thinking .row.is-active .row-inner 一致 */
+.pill[data-status='taken'] {
+  border-color: transparent;
+  background-image: linear-gradient(
+    100deg,
+    transparent 42%,
+    rgba(255, 255, 255, 0.07) 47%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0.07) 53%,
+    transparent 58%
+  );
+  background-size: 260% 100%;
+  background-position: 120% 0;
+  animation: pill-sweep 2.6s linear infinite;
+}
+@keyframes pill-sweep {
+  0%   { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
+}
+
+/* ② 流光环：mask 挖成一圈 + 300% 斜向渐变位移（原版 slide 变体） */
 .pill-ring {
-  --ring-w: 1px;
   pointer-events: none;
   position: absolute;
-  /* svg 是替换元素：只给 inset 会退回默认 300×150，必须显式给宽高。
-     外扩半个环宽，描边中心正好落在标签边缘 */
-  left: calc(var(--ring-w) / -2);
-  top: calc(var(--ring-w) / -2);
-  width: calc(100% + var(--ring-w));
-  height: calc(100% + var(--ring-w));
+  overflow: hidden;
+  inset: -1px;
+  border-radius: 3px;        /* 容器 2px + 1px */
+  padding: 1.5px;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
   display: none;
-  overflow: visible;
 }
 .pill[data-status='taken'] .pill-ring { display: block; }
-.pill-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
-.pill-ring rect {
-  fill: none;
-  rx: calc(2px + var(--ring-w) / 2);   /* 容器圆角 2px + 半个环宽，内缘正好贴合 */
-  ry: calc(2px + var(--ring-w) / 2);
-  stroke: #d8b4fe;
-  stroke-width: var(--ring-w);
-  stroke-linecap: round;
+.pill-ring::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 300%;
+  height: 300%;
+  background: linear-gradient(
+    160deg,
+    transparent 0%,
+    transparent 15%,
+    #fff 20%,
+    rgba(255, 255, 255, 0.45) 25%,
+    transparent 35%,
+    transparent 40%,
+    transparent 55%,
+    #fff 60%,
+    rgba(255, 255, 255, 0.45) 65%,
+    transparent 75%,
+    transparent 80%,
+    transparent 95%,
+    #fff 100%
+  );
+  will-change: transform;
+  animation: pill-arc-spin 2.23s linear infinite;
 }
-
-/* 三层叠出的短拖尾：机制同原版（终点对齐、越往后越长越淡），
-   但 dash 长度按 54×22 的小框重配 —— 原版 150/620 的绝对值放到这么小的
-   周长上，单段就占满整条边，看起来是"几段平头亮条"而不是一段光。 */
-/* 三层的「头」必须重合（dash − offset 相等），才会叠成一个光头 + 渐变尾；
-   头错开就会看成几段分离的亮条。这里头固定在 70：
-     r1: 70 − 0   = 70
-     r2: 120 − 50 = 70
-     r3: 180 − 110 = 70 */
-.pill-ring .r1 { stroke-dasharray: 70 930;   animation: pill-run1 2.6s linear infinite; }
-.pill-ring .r2 { stroke-dasharray: 120 880;  opacity: .42; animation: pill-run2 2.6s linear infinite; }
-.pill-ring .r3 { stroke-dasharray: 180 820;  opacity: .16; animation: pill-run3 2.6s linear infinite; }
-
-@keyframes pill-run1 { from { stroke-dashoffset: 0; }   to { stroke-dashoffset: -1000; } }
-@keyframes pill-run2 { from { stroke-dashoffset: 50; }  to { stroke-dashoffset: -950; } }
-@keyframes pill-run3 { from { stroke-dashoffset: 110; } to { stroke-dashoffset: -890; } }
+@keyframes pill-arc-spin {
+  0%   { transform: translate(-10%, -10%); }
+  100% { transform: translate(-50%, -50%); }
+}
 
 @media (prefers-reduced-motion: reduce) {
+  .pill[data-status='taken'] { animation: none; background-image: none; }
   .pill[data-status='taken'] .pill-ring { display: none; }
 }
+
 
 
 
@@ -323,4 +345,134 @@ body.busy #load { display: inline-block; }
 @media (max-width: 720px) {
   .order { grid-template-columns: 74px 1fr 56px; grid-template-rows: auto auto; }
   .order .pill, .order .meta, .order .cd, .order .actions { grid-column: auto; }
+}
+
+/* ============================================================
+   原版 1:1 复刻（ClutterCut 会话行）—— 仅用于对照，作用域限定在 .ref-demo
+   数值、结构、动画全部照抄 cluttercut-glow.html：
+     --r: 2px / --ring-w: 1.5px / --ring-dur: 2.23s / --sweep-dur: 2.6s
+     扫光：background-image 260% 位移；环：mask 挖空 + 300% 斜向渐变位移
+   ============================================================ */
+.ref-demo { margin-top: 34px; }
+.ref-demo-label {
+  font-size: 11px; letter-spacing: .08em; color: #5c5c66; margin-bottom: 10px;
+}
+
+.ref-demo-stage {
+  --glow-rgb: 255, 255, 255;
+  --glow-peak: .28;
+  --sweep-dur: 2.6s;
+  --ring-dur: 2.23s;
+  --ring-w: 1.5px;
+  --r: 2px;
+  --row-hover: #1a1a20;
+  --row-active: #1f1f27;
+  --text: #e9e9ee;
+  --muted: #86868f;
+  --dim: #5c5c66;
+  --accent: #6f8dff;
+
+  width: 268px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 10px;
+  background: #0b0b0e;
+  border: 1px solid #1e1e24;
+  border-radius: 8px;
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ref-demo-stage .row { position: relative; --r: 2px; }
+.ref-demo-stage .row-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--muted);
+  transition: background .12s, color .12s;
+  cursor: pointer;
+  overflow: hidden;
+}
+.ref-demo-stage .row:hover .row-inner { background: var(--row-hover); }
+.ref-demo-stage .row.is-active .row-inner {
+  background: var(--row-active); color: var(--text); font-weight: 600;
+}
+
+.ref-demo-stage .dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: #3c3c46; flex: 0 0 auto;
+}
+.ref-demo-stage .row.is-active .dot {
+  background: var(--accent); box-shadow: 0 0 7px #6f8dff88;
+}
+
+.ref-demo-stage .row-title {
+  flex: 1; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; font-size: 13px;
+}
+.ref-demo-stage .row-meta { font-size: 11px; color: var(--dim); flex: 0 0 auto; }
+
+/* ① 扫光带（只在「思考中」的当前行） */
+.ref-demo-stage.thinking .row.is-active .row-inner {
+  background-image: linear-gradient(
+    100deg,
+    transparent 42%,
+    rgba(var(--glow-rgb), calc(var(--glow-peak) * .25)) 47%,
+    rgba(var(--glow-rgb), var(--glow-peak)) 50%,
+    rgba(var(--glow-rgb), calc(var(--glow-peak) * .25)) 53%,
+    transparent 58%
+  );
+  background-size: 260% 100%;
+  background-position: 120% 0;
+  animation: ref-glow-sweep var(--sweep-dur) linear infinite;
+}
+@keyframes ref-glow-sweep {
+  0%   { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
+}
+
+/* ② 流光环：mask 挖成一圈 + 300% 斜向渐变位移（原版 slide 变体） */
+.ref-demo-stage .glow-ring {
+  pointer-events: none;
+  position: absolute;
+  overflow: hidden;
+  inset: -1px;
+  border-radius: calc(var(--r) + 1px);
+  padding: var(--ring-w);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.ref-demo-stage .glow-ring::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 300%;
+  height: 300%;
+  background: linear-gradient(
+    160deg,
+    transparent 0%, transparent 15%,
+    rgb(var(--glow-rgb)) 20%, rgba(var(--glow-rgb), .45) 25%,
+    transparent 35%, transparent 40%, transparent 55%,
+    rgb(var(--glow-rgb)) 60%, rgba(var(--glow-rgb), .45) 65%,
+    transparent 75%, transparent 80%, transparent 95%,
+    rgb(var(--glow-rgb)) 100%
+  );
+  will-change: transform;
+  animation: ref-ds-arc-spin var(--ring-dur) linear infinite;
+}
+@keyframes ref-ds-arc-spin {
+  0%   { transform: translate(-10%, -10%); }
+  100% { transform: translate(-50%, -50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ref-demo-stage.thinking .row.is-active .row-inner { animation: none; background-image: none; }
+  .ref-demo-stage .glow-ring { display: none; }
 }

@@ -366,8 +366,8 @@ function buildRow(o) {
     <span class="meta dim"></span>
     <span class="cd"></span>
     <span class="actions"></span>`;
-  // 「占用中」流光：五层 SVG 描边（pathLength=1000 归一化，dash 走一整圈无缝）
-  // 文本单独放在 .pill-txt 里 —— 乱码动画只改文本，不会冲掉 SVG
+  // 「占用中」流光：环由 CSS 的 .pill-ring::before 画（原版 slide 变体），
+  // 这里只放一个空 span 当遮罩容器；文本独立在 .pill-txt，乱码动画不会冲掉环
   {
     const pill = $('.pill', row);
     const txt = document.createElement('span');
@@ -375,12 +375,6 @@ function buildRow(o) {
     const ring = document.createElement('span');
     ring.className = 'pill-ring';
     ring.setAttribute('aria-hidden', 'true');
-    ring.innerHTML =
-      '<svg>' +
-      ['r3', 'r2', 'r1']
-        .map((c) => `<rect class="${c}" width="100%" height="100%" pathLength="1000"></rect>`)
-        .join('') +
-      '</svg>';
     pill.append(txt, ring);
   }
   row.$refs = {
