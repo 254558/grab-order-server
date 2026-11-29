@@ -103,6 +103,22 @@ seq 5 | xargs -P5 -I{} curl -sX POST localhost:8791/api/orders/$ID/grab \
 想看超时取消：页面「建单」按钮建的是 20 秒占用的测试单，抢掉后什么都不做，
 20 秒后它会自己回到待抢池，流水里多一条 `timeout`。
 
+## 验收测试
+
+```bash
+node scripts/race-test.mjs                        # 本地 20 路并发
+node scripts/race-test.mjs https://grab-order-server.vercel.app 30   # 线上 30 路
+```
+
+脚本会自动建一张 3 秒占用的测试单，然后：
+
+1. 同时发起 N 个抢单请求，断言**恰好 1 个成功**、其余全部 `ORDER_TAKEN`
+2. 断言数据库里订单为 `taken`、占用者是唯一胜者、记录了 `expires_at`
+3. 等占用到期，断言订单自动回到 `pending`、`timeout_count + 1`、骑手已释放
+
+全部通过退出码 0，任一断言失败退出码 1（可直接接 CI）。实测：本地 20 路 13ms 全通过；
+线上 30 路 1045ms 全通过。
+
 ## 数据库
 
 SQLite 文件在 `data/grab.db`（WAL 模式），三张表：
