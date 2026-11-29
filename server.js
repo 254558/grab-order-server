@@ -8,7 +8,7 @@ import http from 'node:http';
 import { readFileSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleApi, send, log, mmss, cyan } from './lib/routes.js';
+import { handleApi, send, log, mmss, cyan, amber } from './lib/routes.js';
 import * as store from './lib/store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -75,10 +75,19 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log('');
 });
 
-// 每 1 秒扫一遍到期占用：取消占用、释放骑手、订单回池
+// 每 1 秒扫一遍到期订单：
+//   占用到期 → release（回池，默认）或 cancel（作废），由 OCCUPY_TIMEOUT_POLICY 决定
+//   无人抢到期 → 订单作废（UNCLAIMED_TTL_MS > 0 时生效）
 // （Vercel serverless 无定时器，由 routes.js 的每请求惰性扫描替代）
 setInterval(() => {
-  store.sweepExpired().catch(() => {});
+  store.sweepExpired().then(({ occupied = [], unclaimed = [] }) => {
+    for (const o of occupied) {
+      log('timeout', o.kind === 'cancelled'
+        ? `${o.code} 占用超时未完成 → 订单取消`
+        : `${o.code} 占用超时未完成 → 释放占用，回到待抢池`, amber);
+    }
+    for (const o of unclaimed) log('expired', `${o.code} 超时无人抢单 → 订单自动取消`, amber);
+  }).catch(() => {});
 }, SWEEP_MS);
 
 process.on('SIGINT', () => {

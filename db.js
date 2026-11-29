@@ -23,6 +23,12 @@ export const DEFAULT_TTL_MS = Number(process.env.GRAB_TTL_MS || 15 * 60 * 1000);
 const MIN_TTL_MS = 1000;
 const MAX_TTL_MS = 60 * 60 * 1000;
 
+/** 占用超时后怎么办：release（回池，默认）/ cancel（订单作废） */
+export const OCCUPY_TIMEOUT_POLICY = process.env.OCCUPY_TIMEOUT_POLICY === 'cancel' ? 'cancel' : 'release';
+
+/** 进池后多久没人抢就自动取消（毫秒）；0 = 关闭（默认） */
+export const UNCLAIMED_TTL_MS = Math.max(0, Number(process.env.UNCLAIMED_TTL_MS || 0));
+
 export const db = new DatabaseSync(path.join(DATA_DIR, 'grab.db'));
 db.exec('PRAGMA journal_mode = WAL;');
 db.exec('PRAGMA foreign_keys = ON;');
@@ -129,6 +135,19 @@ const stmts = {
        SET status = 'cancelled', rider_id = NULL, taken_at = NULL, expires_at = NULL
      WHERE id = ? AND status IN ('pending', 'taken')`),
   expired: db.prepare(`SELECT id, rider_id, code FROM orders WHERE status = 'taken' AND expires_at <= ?`),
+  // 占用超时策略 = cancel 时用：占用单据直接作废
+  cancelExpired: db.prepare(`
+    UPDATE orders
+       SET status = 'cancelled', rider_id = NULL, taken_at = NULL, expires_at = NULL,
+           timeout_count = timeout_count + 1
+     WHERE id = ? AND status = 'taken'`),
+  // 无人抢超时取消：进池超过 UNCLAIMED_TTL_MS 仍没人抢 → 作废
+  unclaimed: db.prepare(`
+    SELECT id, code FROM orders
+     WHERE status = 'pending' AND created_at <= ?`),
+  expireUnclaimed: db.prepare(`
+    UPDATE orders SET status = 'cancelled'
+     WHERE id = ? AND status = 'pending'`),
   codeSet: db.prepare('UPDATE orders SET code = ? WHERE id = ?'),
   eventAdd: db.prepare(`
     INSERT INTO grab_events (order_id, rider_id, result, detail, created_at)
@@ -238,15 +257,39 @@ export function grabOrder(orderId, riderId, ttlMs) {
   });
 }
 
-/** 超时扫描：把 expires_at 已到的占用取消，订单回到待抢池（返回被释放的订单） */
+/** 超时扫描，两种语义都支持，靠环境变量选择：
+ *
+ *  1) 占用超时（抢到后 15 分钟没完成）—— OCCUPY_TIMEOUT_POLICY
+ *     release（默认）：释放骑手、订单回待抢池、timeout_count+1
+ *     cancel        ：订单直接作废（status=cancelled）
+ *  2) 无人抢超时（进池 15 分钟没人抢）—— UNCLAIMED_TTL_MS（毫秒，默认 0 = 关闭）
+ *     开启后：订单自动作废（status=cancelled），记 expired 流水
+ *
+ *  返回 { occupied: [{code, kind}], unclaimed: [{code}] }，供调用方打日志。 */
 export function sweepExpired() {
   return withTxn(() => {
-    const rows = stmts.expired.all(nowIso());
-    for (const o of rows) {
+    const occupied = stmts.expired.all(nowIso()).map((o) => {
+      if (OCCUPY_TIMEOUT_POLICY === 'cancel') {
+        stmts.cancelExpired.run(o.id);
+        logEvent(o.id, o.rider_id, 'timeout', `${o.code} 占用超时未完成，订单取消`);
+        return { code: o.code, kind: 'cancelled' };
+      }
       stmts.release.run(o.id);
-      logEvent(o.id, o.rider_id, 'timeout', `${o.code} 占用超时未完成，取消占用、回到待抢池`);
+      logEvent(o.id, o.rider_id, 'timeout', `${o.code} 占用超时未完成，释放占用、回到待抢池`);
+      return { code: o.code, kind: 'released' };
+    });
+
+    const unclaimed = [];
+    if (UNCLAIMED_TTL_MS > 0) {
+      const cutoff = new Date(Date.now() - UNCLAIMED_TTL_MS).toISOString();
+      for (const o of stmts.unclaimed.all(cutoff)) {
+        stmts.expireUnclaimed.run(o.id);
+        logEvent(o.id, null, 'expired', `${o.code} 超时无人抢单，订单自动取消`);
+        unclaimed.push({ code: o.code });
+      }
     }
-    return rows;
+
+    return { occupied, unclaimed };
   });
 }
 

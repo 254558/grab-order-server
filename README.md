@@ -26,6 +26,8 @@ node server.js        # 或 npm start
 | --- | --- | --- |
 | `PORT` | `8791` | 监听端口（127.0.0.1） |
 | `GRAB_TTL_MS` | `900000`（15 分钟） | 抢单占用时长 |
+| `OCCUPY_TIMEOUT_POLICY` | `release` | 占用超时后：`release` 回池 / `cancel` 订单作废 |
+| `UNCLAIMED_TTL_MS` | `0`（关闭） | 进池后多久没人抢自动取消；设 `900000` 即 15 分钟 |
 | `SWEEP_MS` | `1000` | 本地超时扫描间隔 |
 | `DATA_DIR` | `./data` | SQLite 存放目录 |
 | `DATABASE_URL` | 空 | 设置后走 Postgres，忽略 `DATA_DIR` |
@@ -68,10 +70,26 @@ WHERE id=? AND status='pending'
   其余请求 `changes() == 0`，返回 `{ok:false, code:'ORDER_TAKEN'}`，并写入 `grab_events` 流水。
 - 该守卫不依赖进程内锁，多个 Node 进程开同一个库文件也成立（SQLite 文件级写锁兜底）。
 
-超时取消同样是一条带守卫的 UPDATE（`status='taken' AND expires_at <= now`），
-每秒由后台扫描执行一次：释放骑手、`timeout_count+1`、订单回到 `pending` 可被再抢。
-（如果想要「超时后订单直接作废」而不是回池，把 `release` 语句改成
-`SET status='cancelled'` 一行即可。）
+超时语义同样是一条带守卫的 UPDATE（`status='taken' AND expires_at <= now`），
+每秒由后台扫描执行一次。
+
+### 「15 分钟超时取消」的两种读法
+
+这句话本身有歧义，两种语义本项目都支持，用环境变量切换：
+
+| 语义 | 触发条件 | 结果 | 开关 | 默认 |
+| --- | --- | --- | --- | --- |
+| **占用超时释放** | 抢到后 15 分钟未完成 | 释放骑手、订单回待抢池、`timeout_count+1` | `OCCUPY_TIMEOUT_POLICY=release` | ✅ |
+| **占用超时作废** | 抢到后 15 分钟未完成 | 订单直接 `cancelled` | `OCCUPY_TIMEOUT_POLICY=cancel` | |
+| **无人抢超时取消** | 进池 15 分钟没人抢 | 订单 `cancelled`，记 `expired` 流水 | `UNCLAIMED_TTL_MS=900000` | 关闭（`0`） |
+
+默认选「释放回池」的理由：抢单本质是一次**占位租约**，没有 TTL 就会出现「抢到的人永久锁死订单」的死锁，
+所以并发抢单的配套约束通常是租约到期释放，而不是整单作废。
+若题目指的是「没人抢的订单自动取消」，设 `UNCLAIMED_TTL_MS=900000` 即可；
+`UNCLAIMED_TTL_MS` 默认关闭是为了让演示页的待抢池不会随时间被清空。
+
+三种语义都实测过（本地分别用 `OCCUPY_TIMEOUT_POLICY=cancel`、`UNCLAIMED_TTL_MS=3000` 起三个实例）：
+release → `pending` + `timeout_count=1`；cancel → `cancelled`；无人抢 → 3 秒后 `cancelled` 且流水为 `expired`。
 
 ## API
 

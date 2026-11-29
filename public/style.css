@@ -233,6 +233,9 @@ body.busy #load { display: inline-block; }
 .tline.r-race_fail .ttext { color: #b06060; }
 .tline.r-timeout .ttag { color: var(--amber); }
 .tline.r-timeout .ttext { color: var(--amber); }
+/* 无人抢超时取消：比 timeout 更"重"的终止态，用暗琥珀区别于占用超时 */
+.tline.r-expired .ttag { color: #8a6a1a; }
+.tline.r-expired .ttext { color: #b58a2b; }
 .tline.r-delivered .ttag { color: var(--sky); }
 .tline.r-delivered .ttext { color: var(--sky); }
 .tline.r-cancelled .ttag, .tline.r-created .ttag { color: #4a4a4a; }
