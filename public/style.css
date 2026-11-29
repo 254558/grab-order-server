@@ -151,7 +151,6 @@ body.busy #load { display: inline-block; }
 .order .amt { color: var(--sky); text-align: right; }
 .order .meta { font-size: 12px; text-align: right; }
 .order .cd { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
-.cd-dots { width: 14px; height: 14px; flex: none; }
 .order .cd.warn { color: var(--amber); }
 .order .cd.danger { color: var(--red); animation: blink 0.6s steps(2, start) infinite; }
 

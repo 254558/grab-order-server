@@ -433,7 +433,7 @@ function updateRow(row, o) {
   else if (o.status === 'cancelled') meta = '已取消';
   else if (o.timeout_count > 0) meta = `超时释放×${o.timeout_count}`;
   if (r.meta.textContent !== meta) r.meta.textContent = meta;
-  if (o.status !== 'taken') { stopCdLoader(o.id); r.cd.textContent = ''; }
+  if (o.status !== 'taken') r.cd.textContent = '';
 
   updateActions(row, o);
 }
@@ -447,7 +447,7 @@ function renderOrders(orders) {
   }
   for (const o of sorted) listEl.appendChild(rowEls.get(o.id)); // 按状态排序（移动既有节点）
   for (const [id, row] of rowEls) {
-    if (!orders.some((o) => o.id === id)) { row.remove(); rowEls.delete(id); stopCdLoader(id); }
+    if (!orders.some((o) => o.id === id)) { row.remove(); rowEls.delete(id); }
   }
 }
 
@@ -600,7 +600,8 @@ function syncBeamPath(pill) {
   try { len = rect.getTotalLength(); } catch { len = 0; }
   if (!len) return;
   const dash = Math.min(14, len * 0.25);
-  rect.setAttribute('stroke-dasharray', `${dash} ${len}`);
+  // 周期必须正好是 len：dash + gap = len，dashoffset 从 0 走到 -len 才是无缝循环
+  rect.setAttribute('stroke-dasharray', `${dash} ${Math.max(0.1, len - dash)}`);
   rect.style.setProperty('--beam-len', `${len}px`);
 }
 
@@ -646,12 +647,6 @@ setInterval(poll, 1000);
 poll();
 
 /* 占用倒计时：每行一块迷你 5×5 曲面矩阵（相位按单号错开），替代静态时钟图标 */
-const cdLoaders = new Map(); // orderId -> loader
-
-function stopCdLoader(id) {
-  cdLoaders.get(id)?.stop();
-  cdLoaders.delete(id);
-}
 
 setInterval(() => {
   if (!state) return;
@@ -660,12 +655,7 @@ setInterval(() => {
     const o = state.orders.find((x) => x.id === id);
     if (!o?.expires_at) continue;
     const cd = row.$refs.cd;
-    if (!cdLoaders.has(id)) { // 点阵只建一次，秒数单独更新
-      cd.innerHTML = '<canvas class="cd-dots"></canvas><span class="cd-t"></span>';
-      // 圆点涟漪（从中心向外扩散）：相位按单号错开，多行不会整齐同拍
-      cdLoaders.set(id, createDotMatrixLoader($('.cd-dots', cd), { size: 14, t0: (id % 5) * 0.35 }));
-      cdLoaders.get(id).start();
-    }
+    if (!cd.querySelector('.cd-t')) cd.innerHTML = '<span class="cd-t"></span>'; // 只剩秒数，没有点阵
     const remain = Date.parse(o.expires_at) - (Date.now() + skew);
     $('.cd-t', cd).textContent = mmss(remain);
     cd.classList.toggle('warn', remain <= 60000 && remain > 15000);
@@ -785,8 +775,6 @@ $('#btnReset').addEventListener('click', async () => {
     await post('/api/reset');
     rowEls.forEach((r) => r.remove());
     rowEls.clear();
-    cdLoaders.forEach((l) => l.stop());
-    cdLoaders.clear();
     resetTerminal();
     toast('✦ 数据已重置：3 骑手 / 2 订单', 'green');
     await poll();
