@@ -180,7 +180,7 @@ body.busy #load { display: inline-block; }
 .pill-txt { position: relative; z-index: 1; }
 
 .pill-ring {
-  --ring-w: 1.5px;
+  --ring-w: 1px;
   pointer-events: none;
   position: absolute;
   /* svg 是替换元素：只给 inset 会退回默认 300×150，必须显式给宽高。
@@ -204,18 +204,21 @@ body.busy #load { display: inline-block; }
   stroke-linecap: round;
 }
 
-/* 五层叠出的长软拖尾：终点对齐、越往后越长越淡 */
-.pill-ring .r1 { stroke-dasharray: 150 850; animation: pill-run1 2.6s linear infinite; }
-.pill-ring .r2 { stroke-dasharray: 240 760; opacity: .50; animation: pill-run2 2.6s linear infinite; }
-.pill-ring .r3 { stroke-dasharray: 350 650; opacity: .28; animation: pill-run3 2.6s linear infinite; }
-.pill-ring .r4 { stroke-dasharray: 480 520; opacity: .15; animation: pill-run4 2.6s linear infinite; }
-.pill-ring .r5 { stroke-dasharray: 620 380; opacity: .07; animation: pill-run5 2.6s linear infinite; }
+/* 三层叠出的短拖尾：机制同原版（终点对齐、越往后越长越淡），
+   但 dash 长度按 54×22 的小框重配 —— 原版 150/620 的绝对值放到这么小的
+   周长上，单段就占满整条边，看起来是"几段平头亮条"而不是一段光。 */
+/* 三层的「头」必须重合（dash − offset 相等），才会叠成一个光头 + 渐变尾；
+   头错开就会看成几段分离的亮条。这里头固定在 70：
+     r1: 70 − 0   = 70
+     r2: 120 − 50 = 70
+     r3: 180 − 110 = 70 */
+.pill-ring .r1 { stroke-dasharray: 70 930;   animation: pill-run1 2.6s linear infinite; }
+.pill-ring .r2 { stroke-dasharray: 120 880;  opacity: .42; animation: pill-run2 2.6s linear infinite; }
+.pill-ring .r3 { stroke-dasharray: 180 820;  opacity: .16; animation: pill-run3 2.6s linear infinite; }
 
 @keyframes pill-run1 { from { stroke-dashoffset: 0; }   to { stroke-dashoffset: -1000; } }
-@keyframes pill-run2 { from { stroke-dashoffset: 90; }  to { stroke-dashoffset: -910; } }
-@keyframes pill-run3 { from { stroke-dashoffset: 200; } to { stroke-dashoffset: -800; } }
-@keyframes pill-run4 { from { stroke-dashoffset: 330; } to { stroke-dashoffset: -670; } }
-@keyframes pill-run5 { from { stroke-dashoffset: 470; } to { stroke-dashoffset: -530; } }
+@keyframes pill-run2 { from { stroke-dashoffset: 50; }  to { stroke-dashoffset: -950; } }
+@keyframes pill-run3 { from { stroke-dashoffset: 110; } to { stroke-dashoffset: -890; } }
 
 @media (prefers-reduced-motion: reduce) {
   .pill[data-status='taken'] .pill-ring { display: none; }

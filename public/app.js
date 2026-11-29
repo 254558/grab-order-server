@@ -377,7 +377,7 @@ function buildRow(o) {
     ring.setAttribute('aria-hidden', 'true');
     ring.innerHTML =
       '<svg>' +
-      ['r5', 'r4', 'r3', 'r2', 'r1']
+      ['r3', 'r2', 'r1']
         .map((c) => `<rect class="${c}" width="100%" height="100%" pathLength="1000"></rect>`)
         .join('') +
       '</svg>';
