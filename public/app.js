@@ -423,6 +423,8 @@ function updateRow(row, o) {
   r.amt.textContent = fmtYuan(o.amount_cents);
   scrambleTo(r.pillTxt, STATUS_TEXT[o.status], 'cascade');
   r.pill.dataset.status = o.status;
+  // 占用中：按标签实际宽高生成 offset-path（rect 的四个值是坐标，不是内缩量）
+  if (o.status === 'taken') syncBeamPath(r.pill);
 
   let meta = '';
   if (o.status === 'taken') meta = `骑手 ${o.rider_name ?? '?'}`;
@@ -442,7 +444,13 @@ function renderOrders(orders) {
     if (!row) { row = buildRow(o); rowEls.set(o.id, row); }
     updateRow(row, o);
   }
-  for (const o of sorted) listEl.appendChild(rowEls.get(o.id)); // 按状态排序（移动既有节点）
+  // 按状态排序：只在位置不对时才移动节点。
+  // 绝不能无条件 appendChild —— 移动节点会让它上面的 CSS 动画从头开始，
+  // 每秒轮询搬一次，2.4s 的流光就永远走不过前半圈（只在顶边闪）。
+  sorted.forEach((o, i) => {
+    const row = rowEls.get(o.id);
+    if (listEl.children[i] !== row) listEl.insertBefore(row, listEl.children[i] ?? null);
+  });
   for (const [id, row] of rowEls) {
     if (!orders.some((o) => o.id === id)) { row.remove(); rowEls.delete(id); }
   }
@@ -578,6 +586,35 @@ function renderEvents(events) {
 /* 状态行右侧的「在线」指示：5×5 点阵呼吸（复用 createDotMatrixLoader 工厂） */
 const statusDots = createDotMatrixLoader(document.getElementById('status-dots'), { size: 12 });
 statusDots.start();
+
+/** 把标签尺寸换算成 offset-path 的 px 路径：rect(左 右 下 上) 四个坐标，
+    路径 = 左上 → 右上 → 右下 → 左下，顺时针一整圈。 */
+function syncBeamPath(pill) {
+  const w = pill.offsetWidth;
+  const h = pill.offsetHeight;
+  if (!w || !h) return;
+  const path = `rect(1px ${w - 1}px ${h - 1}px 1px round 2px)`;
+  if (pill.style.getPropertyValue('--pill-path') !== path) {
+    pill.style.setProperty('--pill-path', path);
+  }
+}
+
+/* 「占用中」流光的光段位置：用定时器驱动 offset-distance。
+   为什么不用 CSS animation / rAF：在内嵌 WebView、后台或遮挡的标签页里，
+   document.timeline 和 requestAnimationFrame 都可能被整体冻结（实测都为 0），
+   CSS 动画于是定格在第一帧，看起来"光只停在左上角"。
+   定时器不受影响（终端打字就是靠它），所以这里用 setInterval 自己推进。 */
+const BEAM_PERIOD = 2600; // ms 一圈
+let beamT0 = 0;
+setInterval(() => {
+  const now = performance.now();
+  if (!beamT0) beamT0 = now;
+  const pct = (((now - beamT0) % BEAM_PERIOD) / BEAM_PERIOD) * 100;
+  for (const [, row] of rowEls) {
+    const beam = row.querySelector('.pill-ring i');
+    if (beam) beam.style.offsetDistance = `${pct.toFixed(2)}%`;
+  }
+}, 33);
 
 function renderStatusline() {
   const c = { pending: 0, taken: 0, delivered: 0, cancelled: 0 };

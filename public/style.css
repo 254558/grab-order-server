@@ -163,68 +163,43 @@ body.busy #load { display: inline-block; }
 .pill[data-status='delivered'] { color: var(--sky); }
 .pill[data-status='cancelled'] { color: var(--dim); }
 
-/* ---------- 「占用中」流光：一个遮罩 + 一块斜向渐变 + 位移 ----------
-   三条原则（和参考实现一致）：
-   1) 光效和状态解耦 —— 只有 taken 才挂，光出现必然意味着"正在占用"
-   2) 只动 transform，不碰布局属性 —— 每帧走合成器，不触发 layout
-   3) 形状靠遮罩、光靠渐变 —— 不画光条、不用 SVG 描边
-
-   做法：.pill-ring 用 mask-composite 把方块挖成"只剩 1.5px 边框一圈"，
-   环里塞一块 300%×300% 的斜向条纹渐变，整体斜着平移。
-   光不是"从某点出发绕一圈"，而是一直淌过这个环形窗口 —— 没有起点终点，
-   循环天然无缝（SVG dash 那种方案只要周期没对齐就会跳帧）。 */
+/* ---------- 「占用中」流光：一段光沿边框路径匀速跑（offset-path） ----------
+   offset-path: rect() 的四个值是「坐标」（实测：rect(0 200px 100px 0) 在 200×100 的盒子上
+   正好是左上 → 右上 → 右下 → 左下 的一整圈，offset-distance 25% 落在右上角）。
+   px 坐标由 JS 按标签实际宽高写进 --pill-path（百分比相对元素自身，不能用 100%）。
+   光段带渐隐拖尾，贴 1px 边框走，不经过文字。 */
 .pill { position: relative; }
 .pill-txt { position: relative; z-index: 1; }
 
 .pill-ring {
-  --ring-width: 1.5px;
-  --ring-radius: 3px;
-  pointer-events: none;
   position: absolute;
-  inset: calc(var(--ring-width) * -1);
-  overflow: hidden;                 /* 裁掉 300% 的渐变块 */
-  border-radius: var(--ring-radius);
-  padding: var(--ring-width);       /* padding 就是环的粗细 */
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;      /* 两版都写：Chromium 认 xor，标准是 exclude */
-  mask-composite: exclude;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;   /* 光段在四角会有一段探出框外，裁掉 */
   display: none;
 }
 .pill[data-status='taken'] .pill-ring { display: block; }
 
 .pill-ring i {
   position: absolute;
-  top: 0;
   left: 0;
-  width: 300%;
-  height: 300%;
-  /* 135deg = 条纹垂直于位移方向（translate 是 -x/-y 斜走），像传送带一样扫过。
-     亮带中心在 20% / 60%，间隔 40%；而位移恰好是 40%（-10% → -50%），
-     所以每条亮带跑到下一跳亮带原来的位置 —— 循环无缝。 */
-  background: linear-gradient(
-    135deg,
-    transparent 0% 13%,
-    rgba(216, 180, 254, 0.9) 18%,
-    #fff 20%,
-    rgba(216, 180, 254, 0.9) 22%,
-    transparent 27% 53%,
-    rgba(216, 180, 254, 0.9) 58%,
-    #fff 60%,
-    rgba(216, 180, 254, 0.9) 62%,
-    transparent 67% 100%
-  );
-  will-change: transform;
-  animation: pill-ring-slide 2.6s linear infinite;
-}
-
-@keyframes pill-ring-slide {
-  0%   { transform: translate(-10%, -10%); }
-  100% { transform: translate(-50%, -50%); }
+  top: 0;
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, transparent, rgba(216, 180, 254, 0.55) 45%, #fff);
+  filter: drop-shadow(0 0 3px rgba(216, 180, 254, 0.85));
+  offset-path: var(--pill-path, rect(1px 53px 21px 1px round 2px));
+  offset-distance: 0%;
+  /* 位移由 JS 的 rAF 驱动（见 app.js beamTick）：内嵌 WebView 里
+     document.timeline 可能被冻结，CSS animation 会定格在第一帧，
+     而 rAF 不受影响，环境无关。 */
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pill[data-status='taken'] .pill-ring { display: none; }
 }
+
 
 .rbtn {
   font-size: 12px; padding: 3px 8px; color: var(--dim); border-color: #262626;
