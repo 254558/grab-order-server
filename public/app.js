@@ -567,9 +567,9 @@ function renderStatusline() {
   state.orders.forEach((o) => c[o.status]++);
   const line = $('#statusline');
   line.classList.remove('offline');
-  $('#status-text').textContent =
-    `在线 · 待抢 ${c.pending} · 占用 ${c.taken} · 已送达 ${c.delivered}` +
-    ` · 占用时长 ${mmss(state.ttlDefaultMs)}`;
+  // 左边只放统计；「在线」挪到右侧时间前面
+  $('#status-text').textContent = `待抢 ${c.pending} · 占用 ${c.taken} · 已送达 ${c.delivered}`;
+  $('#status-online').textContent = '在线';
   $('#srv-time').textContent = hhmmss(state.now);
 }
 
@@ -591,7 +591,8 @@ async function poll() {
   } catch {
     const line = $('#statusline');
     line.classList.add('offline');
-    $('#status-text').textContent = '离线 —— 调度台没有响应，稍后自动重试';
+    $('#status-text').textContent = '调度台没有响应，稍后自动重试';
+    $('#status-online').textContent = '离线';
     $('#srv-time').textContent = '';
   }
 }

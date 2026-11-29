@@ -77,10 +77,11 @@ html, body {
   display: flex; justify-content: space-between; align-items: baseline;
   margin: 10px 0 18px; color: var(--green); font-size: 14px;
 }
-/* 圆点与统计文字同为绿色；最右侧服务器时间由 .dim 保持灰色 */
-.status-main { display: inline-flex; align-items: baseline; }
-.status-dot { color: var(--green); margin-right: 6px; }
+/* 右侧：● 在线 + 服务器时间（时间用 .dim 保持灰色） */
+.status-right { display: inline-flex; align-items: baseline; gap: 6px; color: var(--green); }
+.status-dot { color: var(--green); }
 .statusline.offline .status-dot { color: var(--red); }
+.statusline.offline #status-text { color: var(--red); }
 
 .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 @keyframes blink { 50% { opacity: 0; } }
