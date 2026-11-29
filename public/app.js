@@ -570,7 +570,6 @@ function renderStatusline() {
   // 左边只放统计；「在线」挪到右侧时间前面
   $('#status-text').textContent = `待抢 ${c.pending} · 占用 ${c.taken} · 已送达 ${c.delivered}`;
   $('#status-online').textContent = '在线';
-  $('#srv-time').textContent = hhmmss(state.now);
 }
 
 function toast(text, color = 'purple') {
@@ -593,7 +592,6 @@ async function poll() {
     line.classList.add('offline');
     $('#status-text').textContent = '调度台没有响应，稍后自动重试';
     $('#status-online').textContent = '离线';
-    $('#srv-time').textContent = '';
   }
 }
 setInterval(poll, 1000);
