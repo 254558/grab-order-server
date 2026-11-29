@@ -42,17 +42,26 @@ html, body {
 /* ---------- CRT 玻璃层 ---------- */
 
 /* 扫描线：1px 亮线 / 3px 周期，缓慢向上滚（TransMobile：300 线、0.8/s） */
+/* 扫描线：1px 亮线 / 3px 周期，缓慢向上滚。
+   关键：用 transform 平移，不用 background-position —— 后者在 Safari 里
+   不参与合成，整屏每帧重绘，会把同页其它动画一起拖慢。 */
 .scanlines {
-  position: fixed; inset: 0; z-index: 50; pointer-events: none;
+  position: fixed; left: 0; top: 0; right: 0;
+  height: calc(100% + 60px);   /* 多出一段，平移时不露底 */
+  z-index: 50; pointer-events: none;
   background: repeating-linear-gradient(
     to bottom,
     rgba(255, 255, 255, 0.5) 0, rgba(255, 255, 255, 0.5) 1px,
     transparent 1px, transparent 3px
   );
   opacity: 0.12;
+  will-change: transform;
   animation: scan-roll 14s linear infinite;
 }
-@keyframes scan-roll { to { background-position: 0 -60px; } }
+@keyframes scan-roll {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, -60px, 0); }
+}
 
 /* 暗角：径向暗化，边缘更重（TransMobile：内圈 0.62 / 边缘 0.38） */
 .vignette {
@@ -198,8 +207,8 @@ body.busy #load { display: inline-block; }
   position: absolute;
   top: 0;
   left: 0;
-  width: 300%;
-  height: 300%;
+  width: 200%;      /* 覆盖仍然够：translate 到 -50% 时块仍盖满整个环，面积减半 */
+  height: 200%;
   background: linear-gradient(
     160deg,
     transparent 0%,
@@ -217,11 +226,13 @@ body.busy #load { display: inline-block; }
     #ffffff 100%
   );
   will-change: transform;
+  backface-visibility: hidden;   /* 促使 Safari 提升为独立合成层 */
+  transform: translate3d(0, 0, 0);
   animation: pill-arc-spin 2.23s linear infinite;
 }
 @keyframes pill-arc-spin {
-  0%   { transform: translate(-10%, -10%); }
-  100% { transform: translate(-50%, -50%); }
+  0%   { transform: translate3d(-10%, -10%, 0); }
+  100% { transform: translate3d(-50%, -50%, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
