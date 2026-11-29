@@ -153,22 +153,20 @@ body.busy #load { display: inline-block; }
 
 .pill {
   justify-self: start;
-  border: 1px solid currentColor; padding: 0 6px; font-size: 12px; line-height: 20px;
+  border: 1px solid currentColor; padding: 0 8px; font-size: 12px; line-height: 20px;
 }
 .pill[data-status='pending'] { color: var(--green); }
 .pill[data-status='taken'] { color: var(--purple); }
 .pill[data-status='delivered'] { color: var(--sky); }
 .pill[data-status='cancelled'] { color: var(--dim); }
 
-/* ---------- 「占用中」流光：两层，都只画在边框上（光不经过文字） ----------
-   1) 边缘扫光带：260% 宽的渐变带沿边框扫过（background-position 120% → -120%，2.6s）
-   2) 边缘旋转弧环：conic-gradient 旋转（2.23s）
-   两层共用同一套 mask-composite 镂空 —— 只露出 1.5px 的边框一圈，
-   所以光只在框上游走，字始终是干净的一层紫色。
-   只有 taken 状态挂这两层；prefers-reduced-motion 下全部撤掉。 */
+/* ---------- 「占用中」流光：单条光带沿边框扫描 ----------
+   标签只有 54×22 左右：两条光在 1.5px 边框上会互相压住；而 conic 绕中心是「角度匀速」，
+   在扁框上扫过长边时角速度过快、看着像跳。所以只保留一条匀速横移的光带：
+   background-position 120% → -120%，2.6s 一轮，视觉上是光沿边框从左扫到右。
+   mask-composite 镂空出边框一圈 —— 光只在框上游走，文字始终是干净的一层紫。 */
 .pill[data-status='taken'] { position: relative; }
 
-.pill[data-status='taken']::before,
 .pill[data-status='taken']::after {
   content: '';
   pointer-events: none;
@@ -181,16 +179,13 @@ body.busy #load { display: inline-block; }
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-}
-
-.pill[data-status='taken']::before {
   background-image: linear-gradient(
     100deg,
-    transparent 42%,
-    rgba(216, 180, 254, 0.15) 47%,
-    rgba(255, 255, 255, 0.85) 50%,
-    rgba(216, 180, 254, 0.15) 53%,
-    transparent 58%
+    transparent 40%,
+    rgba(216, 180, 254, 0.18) 46%,
+    rgba(255, 255, 255, 0.92) 50%,
+    rgba(216, 180, 254, 0.18) 54%,
+    transparent 60%
   );
   background-size: 260% 100%;
   background-position: 120% 0;
@@ -202,32 +197,7 @@ body.busy #load { display: inline-block; }
   100% { background-position: -120% 0; }
 }
 
-/* 旋转角度用 @property 注册，才能对 conic-gradient 的起始角做动画 */
-@property --pill-arc {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
-}
-
-.pill[data-status='taken']::after {
-  background: conic-gradient(
-    from var(--pill-arc),
-    transparent 0deg 30deg,
-    rgba(216, 180, 254, 0.25) 55deg,
-    rgba(255, 255, 255, 0.95) 75deg,
-    rgba(216, 180, 254, 0.25) 95deg,
-    transparent 120deg 360deg
-  );
-  animation: pill-arc-spin 2.23s linear infinite;
-}
-
-@keyframes pill-arc-spin {
-  0%   { --pill-arc: 0deg; }
-  100% { --pill-arc: 360deg; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .pill[data-status='taken']::before,
   .pill[data-status='taken']::after { display: none; }
 }
 
