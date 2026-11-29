@@ -163,42 +163,59 @@ body.busy #load { display: inline-block; }
 .pill[data-status='delivered'] { color: var(--sky); }
 .pill[data-status='cancelled'] { color: var(--dim); }
 
-/* ---------- 「占用中」流光：一段光沿边框路径匀速跑（offset-path） ----------
-   offset-path: rect() 的四个值是「坐标」（实测：rect(0 200px 100px 0) 在 200×100 的盒子上
-   正好是左上 → 右上 → 右下 → 左下 的一整圈，offset-distance 25% 落在右上角）。
-   px 坐标由 JS 按标签实际宽高写进 --pill-path（百分比相对元素自身，不能用 100%）。
-   光段带渐隐拖尾，贴 1px 边框走，不经过文字。 */
+/* ---------- 「占用中」流光：SVG 描边 · 沿弧长等速绕行 ----------
+   移植 cluttercut-glow 的推荐实现（ring-svg 那一版）：
+   1) pathLength="1000" 把任意周长归一化成 1000 单位 → dash + gap = 1000、
+      dashoffset 走 -1000，一圈必然闭环，首尾无缝（不用 getTotalLength，也不会对不齐）
+   2) 五层 rect 叠加：终点收在同一处，长度递增、透明度递减 → 一条长而软的拖尾，
+      而不是一根硬白棍
+   3) 位移按弧长推进，长边短边等速
+   光只落在边框上，文字不受影响。 */
 .pill { position: relative; }
 .pill-txt { position: relative; z-index: 1; }
 
 .pill-ring {
-  position: absolute;
-  inset: 0;
+  --ring-w: 1.5px;
   pointer-events: none;
-  overflow: hidden;   /* 光段在四角会有一段探出框外，裁掉 */
+  position: absolute;
+  /* svg 是替换元素：只给 inset 会退回默认 300×150，必须显式给宽高。
+     外扩半个环宽，描边中心正好落在标签边缘 */
+  left: calc(var(--ring-w) / -2);
+  top: calc(var(--ring-w) / -2);
+  width: calc(100% + var(--ring-w));
+  height: calc(100% + var(--ring-w));
   display: none;
+  overflow: visible;
 }
 .pill[data-status='taken'] .pill-ring { display: block; }
+.pill-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
-.pill-ring i {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 18px;
-  height: 2px;
-  border-radius: 1px;
-  background: linear-gradient(90deg, transparent, rgba(216, 180, 254, 0.55) 45%, #fff);
-  filter: drop-shadow(0 0 3px rgba(216, 180, 254, 0.85));
-  offset-path: var(--pill-path, rect(1px 53px 21px 1px round 2px));
-  offset-distance: 0%;
-  /* 位移由 JS 的 rAF 驱动（见 app.js beamTick）：内嵌 WebView 里
-     document.timeline 可能被冻结，CSS animation 会定格在第一帧，
-     而 rAF 不受影响，环境无关。 */
+.pill-ring rect {
+  fill: none;
+  rx: 2.5px;
+  ry: 2.5px;
+  stroke: #d8b4fe;
+  stroke-width: var(--ring-w);
+  stroke-linecap: round;
 }
+
+/* 五层叠出的长软拖尾：终点对齐、越往后越长越淡 */
+.pill-ring .r1 { stroke-dasharray: 150 850; animation: pill-run1 2.6s linear infinite; }
+.pill-ring .r2 { stroke-dasharray: 240 760; opacity: .50; animation: pill-run2 2.6s linear infinite; }
+.pill-ring .r3 { stroke-dasharray: 350 650; opacity: .28; animation: pill-run3 2.6s linear infinite; }
+.pill-ring .r4 { stroke-dasharray: 480 520; opacity: .15; animation: pill-run4 2.6s linear infinite; }
+.pill-ring .r5 { stroke-dasharray: 620 380; opacity: .07; animation: pill-run5 2.6s linear infinite; }
+
+@keyframes pill-run1 { from { stroke-dashoffset: 0; }   to { stroke-dashoffset: -1000; } }
+@keyframes pill-run2 { from { stroke-dashoffset: 90; }  to { stroke-dashoffset: -910; } }
+@keyframes pill-run3 { from { stroke-dashoffset: 200; } to { stroke-dashoffset: -800; } }
+@keyframes pill-run4 { from { stroke-dashoffset: 330; } to { stroke-dashoffset: -670; } }
+@keyframes pill-run5 { from { stroke-dashoffset: 470; } to { stroke-dashoffset: -530; } }
 
 @media (prefers-reduced-motion: reduce) {
   .pill[data-status='taken'] .pill-ring { display: none; }
 }
+
 
 
 .rbtn {

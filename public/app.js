@@ -366,8 +366,8 @@ function buildRow(o) {
     <span class="meta dim"></span>
     <span class="cd"></span>
     <span class="actions"></span>`;
-  // 「占用中」流光：遮罩挖出边框环 + 环内一块 300% 斜向渐变做位移（纯 CSS 动效）
-  // 文本单独放在 .pill-txt 里 —— 乱码动画只改文本，不会冲掉环
+  // 「占用中」流光：五层 SVG 描边（pathLength=1000 归一化，dash 走一整圈无缝）
+  // 文本单独放在 .pill-txt 里 —— 乱码动画只改文本，不会冲掉 SVG
   {
     const pill = $('.pill', row);
     const txt = document.createElement('span');
@@ -375,7 +375,12 @@ function buildRow(o) {
     const ring = document.createElement('span');
     ring.className = 'pill-ring';
     ring.setAttribute('aria-hidden', 'true');
-    ring.appendChild(document.createElement('i'));
+    ring.innerHTML =
+      '<svg>' +
+      ['r5', 'r4', 'r3', 'r2', 'r1']
+        .map((c) => `<rect class="${c}" width="100%" height="100%" pathLength="1000"></rect>`)
+        .join('') +
+      '</svg>';
     pill.append(txt, ring);
   }
   row.$refs = {
@@ -423,8 +428,6 @@ function updateRow(row, o) {
   r.amt.textContent = fmtYuan(o.amount_cents);
   scrambleTo(r.pillTxt, STATUS_TEXT[o.status], 'cascade');
   r.pill.dataset.status = o.status;
-  // 占用中：按标签实际宽高生成 offset-path（rect 的四个值是坐标，不是内缩量）
-  if (o.status === 'taken') syncBeamPath(r.pill);
 
   let meta = '';
   if (o.status === 'taken') meta = `骑手 ${o.rider_name ?? '?'}`;
@@ -586,35 +589,6 @@ function renderEvents(events) {
 /* 状态行右侧的「在线」指示：5×5 点阵呼吸（复用 createDotMatrixLoader 工厂） */
 const statusDots = createDotMatrixLoader(document.getElementById('status-dots'), { size: 12 });
 statusDots.start();
-
-/** 把标签尺寸换算成 offset-path 的 px 路径：rect(左 右 下 上) 四个坐标，
-    路径 = 左上 → 右上 → 右下 → 左下，顺时针一整圈。 */
-function syncBeamPath(pill) {
-  const w = pill.offsetWidth;
-  const h = pill.offsetHeight;
-  if (!w || !h) return;
-  const path = `rect(1px ${w - 1}px ${h - 1}px 1px round 2px)`;
-  if (pill.style.getPropertyValue('--pill-path') !== path) {
-    pill.style.setProperty('--pill-path', path);
-  }
-}
-
-/* 「占用中」流光的光段位置：用定时器驱动 offset-distance。
-   为什么不用 CSS animation / rAF：在内嵌 WebView、后台或遮挡的标签页里，
-   document.timeline 和 requestAnimationFrame 都可能被整体冻结（实测都为 0），
-   CSS 动画于是定格在第一帧，看起来"光只停在左上角"。
-   定时器不受影响（终端打字就是靠它），所以这里用 setInterval 自己推进。 */
-const BEAM_PERIOD = 2600; // ms 一圈
-let beamT0 = 0;
-setInterval(() => {
-  const now = performance.now();
-  if (!beamT0) beamT0 = now;
-  const pct = (((now - beamT0) % BEAM_PERIOD) / BEAM_PERIOD) * 100;
-  for (const [, row] of rowEls) {
-    const beam = row.querySelector('.pill-ring i');
-    if (beam) beam.style.offsetDistance = `${pct.toFixed(2)}%`;
-  }
-}, 33);
 
 function renderStatusline() {
   const c = { pending: 0, taken: 0, delivered: 0, cancelled: 0 };
