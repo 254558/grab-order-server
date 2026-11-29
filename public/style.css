@@ -163,7 +163,7 @@ body.busy #load { display: inline-block; }
 .pill[data-status='taken'] {
   /* ——— 与原版 .row.is-active .row-inner 完全一致的环境 ——— */
   color: #e9e9ee;                 /* --text */
-  background: #1f1f27;            /* --row-active 实底色：光走的是背景，不穿文字 */
+  background-color: #1f1f27;      /* --row-active 实底色（原版环境），光只走边框 */
   border-color: transparent;      /* 原版行没有 border，轮廓交给流光环 */
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
   font-size: 13px;
@@ -172,23 +172,6 @@ body.busy #load { display: inline-block; }
   padding: 10px 12px;             /* 原版行内边距 */
   letter-spacing: normal;
 
-  /* 扫光带（原版数值：260% / 120% → -120% / 2.6s） */
-  background-image: linear-gradient(
-    100deg,
-    transparent 42%,
-    rgba(255, 255, 255, 0.07) 47%,
-    rgba(255, 255, 255, 0.28) 50%,
-    rgba(255, 255, 255, 0.07) 53%,
-    transparent 58%
-  );
-  background-size: 260% 100%;
-  background-position: 120% 0;
-  animation: pill-sweep 2.6s linear infinite;
-}
-
-@keyframes pill-sweep {
-  0%   { background-position: 120% 0; }
-  100% { background-position: -120% 0; }
 }
 .pill[data-status='delivered'] { color: var(--sky); }
 .pill[data-status='cancelled'] { color: var(--dim); }
@@ -199,9 +182,9 @@ body.busy #load { display: inline-block; }
 .pill { position: relative; }
 .pill-txt { position: relative; z-index: 1; }
 
-/* ① 扫光带：与原版 .thinking .row.is-active .row-inner 同一份渐变。
-   前提是容器有实底色（上面的 #1f1f27）—— 光在背景层上走、字浮在上面，
-   这才是原版的观感；背景透明时同一层光会从字后面穿过，读起来像"扫文字"。 */
+/* ① 不加扫光带：原版那条 260% 的渐变是铺在 247px 宽的行上，
+   放到 65px 的标签上，一条 ~27px 的亮带会横穿整个标签、压在字上。
+   这里只保留边框上的环 —— 光永远只在框上走，不经过文字。 */
 
 /* ② 流光环：mask 挖成一圈 + 300% 斜向渐变位移（原版 slide 变体） */
 .pill-ring {
@@ -250,7 +233,6 @@ body.busy #load { display: inline-block; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pill[data-status='taken'] { animation: none; background-image: none; }
   .pill[data-status='taken'] .pill-ring { display: none; }
 }
 
